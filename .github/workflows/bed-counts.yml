@@ -1,0 +1,63 @@
+# Daily bed-count automation: reads the bed-count email from the shared mailbox
+# and (unless in shadow mode) publishes the counts to the bulletin.
+# Location in repo: .github/workflows/bed-counts.yml
+# Script: scripts/automation/bed-counts.ts (needs migration 0037 applied).
+#
+# Required repo secrets (Settings → Secrets and variables → Actions → Secrets):
+#   AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET   Graph app (Mail.Read, Mail.Send)
+#   GRAPH_MAILBOX                                           mailbox that receives the email
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY                 PRODUCTION project
+#   BED_SENDER_DOMAINS                                      e.g. smcares.org
+#   NOTIFY_EMAILS                                           comma-separated
+#
+# Optional repo variable (… → Actions → Variables):
+#   SHADOW_MODE   unset or anything but "false" = shadow (record only, change
+#                 nothing). Set to exactly "false" to publish for real.
+
+name: Bed counts
+
+on:
+  schedule:
+    # cron is UTC. Winter (PST): 9:00, 10:30, 12:00. Summer (PDT): 10:00, 11:30, 13:00.
+    - cron: "0 17 * * *"
+    - cron: "30 18 * * *"
+    - cron: "0 20 * * *"
+  workflow_dispatch:        # lets you run it manually from the Actions tab
+
+# Never two runs at once: a second run waits for the first instead of
+# cancelling it, so a publish is never interrupted halfway.
+concurrency:
+  group: bed-counts
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bed-counts:
+    if: github.repository == 'nickaustinn/SMCS-Website'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"   # latest 22.x; native TypeScript needs >= 22.18
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run bed-count automation
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          GRAPH_MAILBOX: ${{ secrets.GRAPH_MAILBOX }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BED_SENDER_DOMAINS: ${{ secrets.BED_SENDER_DOMAINS }}
+          NOTIFY_EMAILS: ${{ secrets.NOTIFY_EMAILS }}
+          SHADOW_MODE: ${{ vars.SHADOW_MODE || 'true' }}
+        run: node --no-warnings scripts/automation/bed-counts.ts
