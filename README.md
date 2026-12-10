@@ -33,6 +33,13 @@ public Live Calendar, a home page, and the staff and admin tools.
 | **TV** | Just a display. It shows whatever the Yodeck player sends it. |
 | **GitHub Actions** | Scheduled jobs that read the bed-count and weekly-menu emails and put them on the bulletin. |
 
+### Who owns what
+
+**SMCS IT owns the Supabase project, the Vercel project, the GitHub
+repository, and the Yodeck account.** Anyone who needs access to any of them (a
+new developer, a contractor, a staff member) asks SMCS IT. They also hold the staff Wi-Fi
+password the TVs use.
+
 ```mermaid
 flowchart LR
     subgraph Cloud
@@ -85,14 +92,12 @@ plus users, roles and logs).
   the automation scripts in `scripts/automation/` need **Node 22.18+** (they
   run TypeScript directly).
 - **npm.** The repo commits `package-lock.json`, so use `npm ci`.
-- Access to the SMCS **dev** Supabase project.
-
-> TODO (Nick): Who grants access to the Supabase projects, the Vercel project,
-> and the GitHub repository, and where those account owners are recorded.
+- Access to the GitHub repository and the SMCS **dev** Supabase project. Both
+  are owned by SMCS IT; ask them for access.
 
 ### Steps
 
-1. Clone the repository and `cd` into it.
+1. Clone the repository (access from SMCS IT) and `cd` into it.
 2. Install exactly what the lockfile says:
    ```sh
    npm ci
@@ -141,8 +146,10 @@ production**. Two exceptions:
 - After running `0041_weekly_menu_automation.sql` on **dev**, also run
   `select cron.unschedule('weekly-menu-trigger');` there.
 
-> TODO (Nick): Name the dev and production Supabase projects (as they appear in
-> the dashboard) and who owns each.
+Both projects are owned by SMCS IT.
+
+> TODO (Nick): Name the dev and production Supabase projects as they appear in
+> the dashboard.
 
 ### Commands
 
@@ -242,6 +249,22 @@ checking in, so previewing from a laptop never makes a dead TV look Online.
 A checklist. Do [Add a new screen](#3-add-a-new-screen-software-side) first so
 you have the TV's URL.
 
+> **When to do it:** set up TVs when as few people as possible are at the
+> location, ideally nobody. If that isn't possible, keep the setup area clear
+> and **never leave tools, cables, or the Yodeck player unattended**, even for
+> a minute.
+
+### What to bring
+
+- [ ] **A USB keyboard**, to move through the TV's menus and type the Wi-Fi
+      password.
+- [ ] **The staff Wi-Fi password.** Get it from SMCS IT. Don't write it on the
+      TV, the player, or in this README.
+- [ ] **The TV's URL**, from **Copy URL** on `/manage/health`.
+- [ ] Mounting hardware, and cable ties or clips.
+- [ ] A phone or laptop signed in to `/manage/health`, to confirm the screen
+      comes online.
+
 ### Mount and secure
 
 - [ ] Mount the TV on a secure wall mount at a height people can read from.
@@ -267,16 +290,16 @@ you have the TV's URL.
 
 ### Network
 
-- [ ] **Prefer wired Ethernet.**
-- [ ] If Wi-Fi is the only option, use a network that **does not need a login
-      page**. Guest Wi-Fi with a captive portal (a "click to accept" or login
-      page) has caused screens to drop off. When the login expires, the
-      bulletin stops updating, or the TV shows the login page instead.
-
-> TODO (Nick): Which network or VLAN screens should join at each site, and who
-> manages it.
+- [ ] Connect to the **SMCS staff Wi-Fi**. Not the guest Wi-Fi.
+- [ ] Get the staff Wi-Fi password from SMCS IT. Never write the network name
+      or password in this README, on the TV, or on the player.
+- [ ] Plug the **USB keyboard** into the TV. Use it to move through the menus
+      to the Wi-Fi settings and type the password.
+- [ ] Unplug the keyboard and take it with you when you're done.
 
 ### Point Yodeck at the bulletin
+
+The Yodeck account is owned by SMCS IT; ask them for access.
 
 - [ ] In Yodeck, add a **Web Page** item using the URL from **Copy URL**:
       `https://<production-domain>/information?screen=<screen-id>`.
@@ -286,11 +309,12 @@ you have the TV's URL.
       reloads itself onto new code.
 - [ ] Assign it to this player and publish.
 
-> TODO (Nick): Yodeck account owner, how to log in, the exact menu steps to add
-> a Web Page item and assign it to a player, and the player model in use.
+> TODO (Nick): The exact Yodeck menu steps to add a Web Page item and assign it
+> to a player, and the player model in use.
 >
 > TODO (Nick): Production domain. It is not recorded in the repo; take it from
-> Vercel or from **Copy URL** on `/manage/health`.
+> **Copy URL** on `/manage/health`, or ask SMCS IT (they own the Vercel
+> project).
 
 ### Display settings
 
@@ -327,12 +351,11 @@ Work through this list first. Most problems are found by step 4.
 4. **Are the cables seated?** Check them in order:
    1. power to the TV;
    2. power to the player;
-   3. HDMI at **both** ends;
-   4. Ethernet at **both** ends (if wired).
+   3. HDMI at **both** ends.
 
    Unplug and firmly re-plug each one.
-5. **Is there a login page on screen?** That's a Wi-Fi captive portal; see the
-   table below.
+5. **Is there a Wi-Fi login page or a "no connection" message on screen?** See
+   the Wi-Fi row in the table below.
 6. **Check Screen health.** A staff member opens `/manage/health` and finds the
    screen. Is it Online, Delayed, Offline, or Never seen? Does it say "Can't
    load content" or "Old code"?
@@ -343,15 +366,16 @@ Work through this list first. Most problems are found by step 4.
 
 ### Symptom → cause → fix
 
-Staff can do the "First steps". "Next steps" need someone with Yodeck,
-Supabase, or GitHub access.
+Staff can do the "First steps". "Next steps" need SMCS IT, who own the
+Supabase project, the Vercel project, the GitHub repository, and the Yodeck
+account.
 
 | Symptom | Likely cause | First steps (anyone) | Next steps (IT / developer) |
 | --- | --- | --- | --- |
 | **Screen is black / "No signal"** | TV off, wrong input, loose HDMI, player unpowered, or a recent power outage | Steps 1 to 4 above: TV power, input, player light, HDMI at both ends. | If the player has power but there's still no picture, try another HDMI cable or port, then check the player in Yodeck. |
 | **After a power outage**, screen is off or blank | Many TVs stay off after a power cut unless set to power on automatically | Turn the TV on. Check the input. Wait 2 to 3 minutes for the player to boot. | Turn on the TV's power-on-after-power-loss setting. Confirm the screen returns to **Online** on Screen health. |
-| **Cable or wire disconnected** | Pulled or knocked loose | Re-seat in this order: TV power → player power → HDMI (both ends) → Ethernet (both ends). | Secure the cables with ties or clips. Check the Ethernet port is live. |
-| **Wi-Fi login / captive portal page showing on the TV** | The player is on guest Wi-Fi whose login expired | Report it; don't try to log in from the TV. | Move the player to wired Ethernet or a Wi-Fi network without a login page. Re-check Screen health. |
+| **Cable or wire disconnected** | Pulled or knocked loose | Re-seat in this order: TV power → player power → HDMI (both ends). | Secure the cables with ties or clips. |
+| **Screen shows a Wi-Fi login page, or no connection** | It's probably on the wrong network, or the staff Wi-Fi password changed | Report it. | Reconnect the TV to the **staff Wi-Fi** using a USB keyboard; get the current password from SMCS IT. Re-check Screen health. |
 | **Yodeck player missing, stolen, or unplugged** | Theft or someone needing the outlet or port | Report it right away, with the location and time. | Replace the player, register it in Yodeck with the **same** URL, and secure it properly (see [Mount and secure](#mount-and-secure)). Remove the lost device from Yodeck. |
 | **Screen shows old content or isn't updating** | Lost network, Supabase unreachable, live-update connection dropped, or the player caching a page | Check Screen health. If **Online** with no warnings, wait 10 minutes: screens re-read everything at least every 10 minutes. | See [Old content, explained](#old-content-explained). If "Old code" persists, reload the page in Yodeck. If "Can't load content", check Supabase. |
 | **Screen shows only "Services available at the front desk"** | The bulletin page crashed and is showing its safe fallback card | Nothing. It retries every 30 seconds by itself. | If it stays, open the URL in a browser and check the console; check Supabase status. |
@@ -372,8 +396,7 @@ Supabase, or GitHub access.
 **May need a person:**
 - **the TV**, unless it has power-on-after-power-loss turned on;
 - the TV's **input**, on some models;
-- **network equipment** (switches, Wi-Fi access points) that didn't restart
-  cleanly.
+- **the staff Wi-Fi**, if it didn't come back cleanly. Tell SMCS IT.
 
 **To check:**
 1. Wait about 5 minutes after power returns.
@@ -431,7 +454,8 @@ Both jobs read emails from a shared Microsoft 365 mailbox and write to the
 **Shadow mode** means the job records and emails what it *would* publish but
 changes nothing on the screens. It is **on** unless the repo variable is set to
 exactly `false` (GitHub → Settings → Secrets and variables → Actions →
-Variables).
+Variables). Changing repo variables and secrets needs admin access to the
+repository, which SMCS IT owns.
 
 **Run statuses** in `automation_runs`:
 
@@ -468,8 +492,8 @@ dates in that week, and 2 of breakfast / lunch / dinner.
 3. **Common causes:**
    - **401 or 404 in `net._http_response`:** the GitHub token stored in
      Supabase Vault as `github_dispatch_token` has expired or lost access.
-     Create a new fine-grained token (this repository only, "Actions: Read and
-     write") and replace the Vault secret.
+     SMCS IT creates a new fine-grained token (this repository only, "Actions:
+     Read and write") and replaces the Vault secret.
    - **Workflow shows as "skipped":** the repository was moved or renamed. Each
      workflow has an `if: github.repository == ...` guard, and `0040`/`0041`
      each hard-code the repo in `c_repo`. Update all four together.
@@ -496,8 +520,10 @@ dates in that week, and 2 of breakfast / lunch / dinner.
 - **If Supabase itself is down:** check Supabase's status page. Screens that
   stay open keep their last content while you wait.
 
-> TODO (Nick): Who has Supabase dashboard access to restore the project, and
-> whether any uptime monitor besides the keep-alive workflow exists.
+SMCS IT owns the Supabase project; ask them to restore it or check its status.
+
+> TODO (Nick): Whether any uptime monitor besides the keep-alive workflow
+> exists.
 
 ### Login problems
 
@@ -506,7 +532,8 @@ dates in that week, and 2 of breakfast / lunch / dinner.
 - **New accounts start as `client`** and can't open `/manage`. An admin must
   give them `employee` or `admin` on `/admin`.
 - **The very first admin** has to be promoted directly in Supabase (Table
-  Editor → `profiles` → set `role` to `admin`).
+  Editor → `profiles` → set `role` to `admin`). SMCS IT, who own the Supabase
+  project, can do this.
 - **Account not confirmed:** check the inbox and spam for the Supabase
   confirmation email. The template is in
   `docs/supabase-confirm-signup-email.html`.
@@ -525,12 +552,16 @@ Escalate right away when:
 Otherwise, escalate after the [Before you call for help](#before-you-call-for-help)
 checklist doesn't fix it.
 
-> TODO (Nick): Contacts for each, with how to reach them and backup contacts:
-> - first call (on-site IT)
-> - developer / website owner
-> - facilities (mounting, power, cabling)
-> - network / Wi-Fi
-> - Yodeck account owner
+**Contact SMCS IT** for anything involving:
+
+- the website, Supabase, Vercel, the GitHub repository, or Yodeck (SMCS IT
+  owns the Supabase project, the Vercel project, the repository, and the
+  Yodeck account);
+- access to any of those;
+- the staff Wi-Fi password.
+
+> TODO (Nick): How to reach SMCS IT (and a backup), plus a contact for
+> facilities (mounting, power, cabling).
 
 ---
 
@@ -635,6 +666,8 @@ The website and the database deploy **separately**.
 
 ### Web app (Vercel)
 
+- The Vercel project and the GitHub repository it deploys from are owned by
+  SMCS IT. Ask them for access to deploy or change settings.
 - Standard Next.js on Vercel. There is **no `vercel.json`** and no checked-in
   Vercel config, so assume default settings: install `npm ci`, build
   `npm run build`.
@@ -647,8 +680,8 @@ The website and the database deploy **separately**.
 - Day-to-day work happens on `dev`. `git release` is a local git alias that
   fast-forwards `main` from `dev` and pushes `main` to the configured remotes.
 
-> TODO (Nick): Which GitHub repository and branch Vercel deploys production
-> from, who owns the Vercel project, and the production domain.
+> TODO (Nick): Which branch Vercel deploys production from, and the production
+> domain.
 
 ### Database (Supabase migrations)
 
