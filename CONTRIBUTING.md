@@ -28,6 +28,13 @@ The app uses Next.js 15 App Router, React 19, strict TypeScript, Tailwind CSS 4,
 - `docs/`: screenshots and the Supabase confirmation-email template.
 - `src/app/globals.css`: Tailwind import, design tokens, base accessibility rules, and scoped FullCalendar/display styling.
 
+## Supabase Projects
+
+| Project | Purpose | Used by | Owner |
+| --- | --- | --- | --- |
+| **SMCSWebsite** | Production. The real users, content, bed counts, and screens. | The live screens, Vercel, the GitHub Actions automations | SMCS IT |
+| **smcs-dev** | Development. Same tables and security rules as production, but no real users or content. | Local `.env.local`, testing new migrations | SMCS IT |
+
 ## Local Development
 
 No Node version is pinned in this repository. Use the committed npm lockfile:
@@ -36,7 +43,7 @@ No Node version is pinned in this repository. Use the committed npm lockfile:
 npm ci
 ```
 
-The current application requires `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. Use `.env.example` only as a name template and supply values locally; never commit or share them.
+The current application requires `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. Use `.env.example` only as a name template and supply values locally; never commit or share them. **`.env.local` must point at the development project (smcs-dev), never the production project (SMCSWebsite)**, so local testing can't change the live screens.
 
 ```sh
 npm run dev
@@ -62,9 +69,9 @@ npm run start
 
 This is a standard Next.js application and can be deployed on Vercel with `npm run build`. There is no `vercel.json` or other checked-in Vercel project configuration, so do not assume custom redirects, regions, build settings, or a linked Vercel project. Configure the two required public Supabase environment variables in each deployment environment without exposing their values.
 
-Database deployment is separate from the web deployment. Apply `supabase/migrations/*.sql` to Supabase in numeric order; the migration comments direct maintainers to the Supabase SQL Editor. RLS is the authorization boundary, Realtime publications drive live updates, and migration `0008` creates the public `slide-images` Storage bucket and its staff-write policies.
+Database deployment is separate from the web deployment. Apply `supabase/migrations/*.sql` in numeric order, to the development project (smcs-dev) first and then the production project (SMCSWebsite); the migration comments direct maintainers to the Supabase SQL Editor. RLS is the authorization boundary, Realtime publications drive live updates, and migration `0008` creates the public `slide-images` Storage bucket and its staff-write policies.
 
-**Release order:** if a change includes a new migration, apply it to the dev Supabase project, then to production, **before** releasing the code to production. List the migration files that need applying in the commit or pull request description.
+**Release order:** if a change includes a new migration, apply it to smcs-dev, then to SMCSWebsite, **before** releasing the code to production. List the migration files that need applying in the commit or pull request description.
 
 ## Architecture And Conventions
 

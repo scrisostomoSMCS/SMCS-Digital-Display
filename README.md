@@ -35,8 +35,9 @@ public Live Calendar, a home page, and the staff and admin tools.
 
 ### Who owns what
 
-**SMCS IT owns the Supabase project, the Vercel project, the GitHub
-repository, and the Yodeck account.** Anyone who needs access to any of them (a
+**SMCS IT owns the Supabase projects (production: SMCSWebsite; development:
+smcs-dev), the Vercel project, the GitHub repository, and the Yodeck
+account.** Anyone who needs access to any of them (a
 new developer, a contractor, a staff member) asks SMCS IT. They also hold the staff Wi-Fi
 password the TVs use.
 
@@ -86,14 +87,24 @@ plus users, roles and logs).
 
 ## 2. Quick start for developers
 
+### Supabase projects
+
+| Project | Purpose | Used by | Owner |
+| --- | --- | --- | --- |
+| **SMCSWebsite** | Production. The real users, content, bed counts, and screens. | The live screens, Vercel, the GitHub Actions automations | SMCS IT |
+| **smcs-dev** | Development. Same tables and security rules as production, but no real users or content. | Local `.env.local`, testing new migrations | SMCS IT |
+
+**Point `.env.local` at smcs-dev, never at SMCSWebsite**, so local testing can
+never change the live screens.
+
 ### Prerequisites
 
 - **Node 22.x.** Nothing is pinned, but the GitHub workflows use Node 22, and
   the automation scripts in `scripts/automation/` need **Node 22.18+** (they
   run TypeScript directly).
 - **npm.** The repo commits `package-lock.json`, so use `npm ci`.
-- Access to the GitHub repository and the SMCS **dev** Supabase project. Both
-  are owned by SMCS IT; ask them for access.
+- Access to the GitHub repository and the development Supabase project
+  (smcs-dev). Both are owned by SMCS IT; ask them for access.
 
 ### Steps
 
@@ -102,8 +113,9 @@ plus users, roles and logs).
    ```sh
    npm ci
    ```
-3. Create `.env.local` from the template and fill in values from the **dev**
-   Supabase project (Supabase dashboard → Project Settings → API):
+3. Create `.env.local` from the template and fill in values from the
+   development project, **smcs-dev** (Supabase dashboard → Project Settings →
+   API). Never use SMCSWebsite's values here:
    ```sh
    cp .env.example .env.local
    ```
@@ -137,19 +149,15 @@ the public key, and the database decides what each user may read or change.
 
 ### Dev vs prod Supabase
 
-There are two Supabase projects: **dev** (for `.env.local` and testing
-migrations) and **production** (what the TVs and Vercel use). The migration
-files say which project to run them on; the usual rule is **dev first, then
-production**. Two exceptions:
+There are two Supabase projects (see the [table above](#supabase-projects)):
+the development project (**smcs-dev**), for `.env.local` and testing
+migrations, and the production project (**SMCSWebsite**), which the TVs and
+Vercel use. The migration files say which project to run them on; the usual
+rule is **smcs-dev first, then SMCSWebsite**. Two exceptions:
 
-- `0040_bed_counts_dispatch.sql` runs on **production only**.
-- After running `0041_weekly_menu_automation.sql` on **dev**, also run
+- `0040_bed_counts_dispatch.sql` runs on **SMCSWebsite only**.
+- After running `0041_weekly_menu_automation.sql` on **smcs-dev**, also run
   `select cron.unschedule('weekly-menu-trigger');` there.
-
-Both projects are owned by SMCS IT.
-
-> TODO (Nick): Name the dev and production Supabase projects as they appear in
-> the dashboard.
 
 ### Commands
 
@@ -377,12 +385,12 @@ account.
 | **Cable or wire disconnected** | Pulled or knocked loose | Re-seat in this order: TV power → player power → HDMI (both ends). | Secure the cables with ties or clips. |
 | **Screen shows a Wi-Fi login page, or no connection** | It's probably on the wrong network, or the staff Wi-Fi password changed | Report it. | Reconnect the TV to the **staff Wi-Fi** using a USB keyboard; get the current password from SMCS IT. Re-check Screen health. |
 | **Yodeck player missing, stolen, or unplugged** | Theft or someone needing the outlet or port | Report it right away, with the location and time. | Replace the player, register it in Yodeck with the **same** URL, and secure it properly (see [Mount and secure](#mount-and-secure)). Remove the lost device from Yodeck. |
-| **Screen shows old content or isn't updating** | Lost network, Supabase unreachable, live-update connection dropped, or the player caching a page | Check Screen health. If **Online** with no warnings, wait 10 minutes: screens re-read everything at least every 10 minutes. | See [Old content, explained](#old-content-explained). If "Old code" persists, reload the page in Yodeck. If "Can't load content", check Supabase. |
-| **Screen shows only "Services available at the front desk"** | The bulletin page crashed and is showing its safe fallback card | Nothing. It retries every 30 seconds by itself. | If it stays, open the URL in a browser and check the console; check Supabase status. |
+| **Screen shows old content or isn't updating** | Lost network, Supabase unreachable, live-update connection dropped, or the player caching a page | Check Screen health. If **Online** with no warnings, wait 10 minutes: screens re-read everything at least every 10 minutes. | See [Old content, explained](#old-content-explained). If "Old code" persists, reload the page in Yodeck. If "Can't load content", check the production project (SMCSWebsite) in Supabase. |
+| **Screen shows only "Services available at the front desk"** | The bulletin page crashed and is showing its safe fallback card | Nothing. It retries every 30 seconds by itself. | If it stays, open the URL in a browser and check the console; check that the production project (SMCSWebsite) is up. |
 | **A slide is missing on one screen** | Slide hidden ("Hide slide"), in "Recently deleted", or targeted to other locations; or the screen is in the wrong location | Check the slide in `/manage`: is it hidden, and which locations is it on? | Check the screen's location on Screen health. A plain `/information` URL shows only "All locations" items. |
-| **Bed counts not updating** | The email didn't arrive or wasn't trusted, the job is in shadow mode, or a scheduled run failed | Staff can update counts by hand in `/manage` → **Live Bed Availability** → **Update**. | See [Automations](#automations-bed-counts-and-weekly-menu). |
-| **Weekly menu not updating, or menu slide disappeared** | No menu email, the image failed its checks and was held, shadow mode, or a run failed | Staff can edit the menu slide by hand in `/manage` → **Custom slides**. | See [Automations](#automations-bed-counts-and-weekly-menu). |
-| **Every screen is stale, and `/manage` won't load data** | Supabase paused or down | Report it; this affects every screen at once. | See [Supabase paused or down](#supabase-paused-or-down). |
+| **Bed counts not updating** | The email didn't arrive or wasn't trusted, the job is in shadow mode, or a scheduled run failed | Staff can update counts by hand in `/manage` → **Live Bed Availability** → **Update**. | See [Automations](#automations-bed-counts-and-weekly-menu); check SMCSWebsite. |
+| **Weekly menu not updating, or menu slide disappeared** | No menu email, the image failed its checks and was held, shadow mode, or a run failed | Staff can edit the menu slide by hand in `/manage` → **Custom slides**. | See [Automations](#automations-bed-counts-and-weekly-menu); check SMCSWebsite. |
+| **Every screen is stale, and `/manage` won't load data** | The production Supabase project (SMCSWebsite) is paused or down | Report it; this affects every screen at once. | Check SMCSWebsite in the Supabase dashboard. See [Supabase paused or down](#supabase-paused-or-down). |
 | **Staff can't log in to `/manage`** | Wrong password, account not confirmed, or no staff role yet | Check the email for typos; use the address the account was created with. | See [Login problems](#login-problems). |
 
 ### After a power outage
@@ -430,7 +438,8 @@ The bulletin is built to keep showing *something useful* rather than go blank:
 ### Automations (bed counts and weekly menu)
 
 Both jobs read emails from a shared Microsoft 365 mailbox and write to the
-**production** Supabase project.
+production project (**SMCSWebsite**). The pg_cron schedules that start them
+also live in SMCSWebsite.
 
 **How a run starts:**
 
@@ -477,7 +486,7 @@ dates in that week, and 2 of breakfast / lunch / dinner.
 1. **GitHub → Actions tab.** Did the "Bed counts" or "Weekly menu" workflow
    run? Open the run log. It logs statuses and message IDs only, never email
    contents. You can also click **Run workflow** to start it by hand.
-2. **Supabase SQL Editor (production):**
+2. **Supabase SQL Editor, in SMCSWebsite:**
    ```sql
    -- What each run decided
    select job, ran_at, status, report_date, errors
@@ -512,15 +521,15 @@ dates in that week, and 2 of breakfast / lunch / dinner.
 
 - **Free-tier pause.** Supabase free projects are paused after a stretch of
   inactivity. `.github/workflows/supabase-keepalive.yml` pings the production
-  project daily (15:17 UTC) to prevent this.
+  project (**SMCSWebsite**) daily (15:17 UTC) to prevent this.
   - If it has been failing, check the **Actions** tab for red runs.
   - Its secrets are `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
-- **If the project is paused:** restore it from the Supabase dashboard. The
+- **If SMCSWebsite is paused:** restore it from the Supabase dashboard. The
   screens recover on their own within about 10 minutes of Supabase coming back.
 - **If Supabase itself is down:** check Supabase's status page. Screens that
   stay open keep their last content while you wait.
 
-SMCS IT owns the Supabase project; ask them to restore it or check its status.
+SMCS IT owns SMCSWebsite; ask them to restore it or check its status.
 
 > TODO (Nick): Whether any uptime monitor besides the keep-alive workflow
 > exists.
@@ -531,9 +540,9 @@ SMCS IT owns the Supabase project; ask them to restore it or check its status.
   this (`0020`).
 - **New accounts start as `client`** and can't open `/manage`. An admin must
   give them `employee` or `admin` on `/admin`.
-- **The very first admin** has to be promoted directly in Supabase (Table
-  Editor → `profiles` → set `role` to `admin`). SMCS IT, who own the Supabase
-  project, can do this.
+- **The very first admin** has to be promoted directly in the production
+  project, SMCSWebsite (Table Editor → `profiles` → set `role` to `admin`).
+  SMCS IT, who own it, can do this.
 - **Account not confirmed:** check the inbox and spam for the Supabase
   confirmation email. The template is in
   `docs/supabase-confirm-signup-email.html`.
@@ -673,7 +682,8 @@ The website and the database deploy **separately**.
   `npm run build`.
 - Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (plus any
   translation variables) in Vercel → Settings → Environment Variables, for
-  Production and Preview.
+  Production and Preview. Production uses the values from the production
+  project, **SMCSWebsite**.
 - After a deploy, open TVs pick up the new code by themselves within about 10
   minutes, at a slide change. Watch the **Code version** column on Screen
   health.
@@ -689,21 +699,22 @@ A **migration** is a numbered SQL file that changes the database (new tables,
 permissions, functions). They live in `supabase/migrations/`.
 
 1. Open the Supabase dashboard → **SQL Editor** → New query.
-2. Paste the migration file and click **Run**. Do it on **dev first**, then
-   **production**.
+2. Paste the migration file and click **Run**. Do it on the development
+   project (**smcs-dev**) first, then the production project
+   (**SMCSWebsite**).
 3. Apply files **in numeric order**. Read each file's header: some must run
    before the code that uses them is deployed, and some are production-only.
-4. **Apply any new migration to production before running `git release`.**
+4. **Apply any new migration to SMCSWebsite before running `git release`.**
 
 Notes:
 
 - `0011` is superseded by `0020`. Don't re-run `0011` afterward.
 - There are two `0023_*` files; run them in name order
   (`0023_sidebar_names`, then `0023_updated_at_tracking`).
-- `0040` is **production only**. It needs the Vault secret
+- `0040` is **SMCSWebsite only**. It needs the Vault secret
   `github_dispatch_token` created first (instructions are in the file).
-- `0041`: on **dev**, unschedule `weekly-menu-trigger` afterward. Set
-  `menu_slide_id` on production.
+- `0041`: on **smcs-dev**, unschedule `weekly-menu-trigger` afterward. Set
+  `menu_slide_id` on SMCSWebsite.
 - `0008` creates the public `slide-images` storage bucket.
 
 ---
