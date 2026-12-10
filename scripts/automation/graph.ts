@@ -114,13 +114,63 @@ export async function getInternetMessageHeaders(
   return j.internetMessageHeaders ?? [];
 }
 
-// Plain-text mail from `mailbox`, not kept in Sent Items.
+export type FileAttachment = {
+  name: string;
+  contentType: string;
+  size: number;
+  isInline: boolean;
+  contentBytes: string; // base64
+};
+
+// A message's file attachments, with their bytes. Includes images pasted into
+// the body (isInline: true), which Graph does NOT count in hasAttachments.
+// Item and reference attachments (attached emails, cloud links) are left out.
+export async function listAttachments(
+  token: string,
+  mailbox: string,
+  messageId: string,
+): Promise<FileAttachment[]> {
+  const res = await graphRequest(
+    token,
+    "list attachments",
+    `${GRAPH}/users/${encodeURIComponent(mailbox)}/messages/${encodeURIComponent(messageId)}` +
+      `/attachments`,
+  );
+  const j = (await res.json()) as {
+    value?: {
+      "@odata.type"?: string;
+      name?: string | null;
+      contentType?: string | null;
+      size?: number | null;
+      isInline?: boolean | null;
+      contentBytes?: string | null;
+    }[];
+  };
+  const out: FileAttachment[] = [];
+  for (const a of j.value ?? []) {
+    if (a["@odata.type"] !== "#microsoft.graph.fileAttachment" || !a.contentBytes) continue;
+    out.push({
+      name: a.name ?? "",
+      contentType: a.contentType ?? "",
+      size: a.size ?? 0,
+      isInline: a.isInline ?? false,
+      contentBytes: a.contentBytes,
+    });
+  }
+  return out;
+}
+
+export type OutgoingAttachment = { name: string; contentType: string; contentBytes: string };
+
+// Plain-text mail from `mailbox`, not kept in Sent Items. Graph refuses a
+// sendMail request over about 4 MB, so callers keep attachments small.
 export async function sendMail(
   token: string,
   mailbox: string,
   to: string[],
   subject: string,
   text: string,
+  attachments: OutgoingAttachment[] = [],
 ): Promise<void> {
   await graphRequest(
     token,
@@ -134,6 +184,16 @@ export async function sendMail(
           subject,
           body: { contentType: "Text", content: text },
           toRecipients: to.map((address) => ({ emailAddress: { address } })),
+          ...(attachments.length
+            ? {
+                attachments: attachments.map((a) => ({
+                  "@odata.type": "#microsoft.graph.fileAttachment",
+                  name: a.name,
+                  contentType: a.contentType,
+                  contentBytes: a.contentBytes,
+                })),
+              }
+            : {}),
         },
         saveToSentItems: false,
       }),

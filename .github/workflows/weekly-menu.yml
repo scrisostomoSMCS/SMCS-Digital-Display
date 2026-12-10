@@ -1,0 +1,65 @@
+# Weekly menu automation: finds this week's menu image in the shared mailbox,
+# checks it with OCR, and (unless in shadow mode) puts it on the bulletin's
+# menu slide.
+# Location in repo: .github/workflows/weekly-menu.yml
+# Script: scripts/automation/weekly-menu.ts (needs migration 0041 applied and
+# automation_settings 'menu_slide_id' set).
+#
+# No schedule here: Supabase starts it (0041 trigger_weekly_menu_workflow,
+# pg_cron every 30 minutes, Mondays and Tuesdays 09:00-14:00 Pacific). It can
+# also be run by hand from the Actions tab.
+#
+# Required repo secrets (Settings → Secrets and variables → Actions → Secrets),
+# the same ones bed-counts.yml uses:
+#   AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET   Graph app (Mail.Read, Mail.Send)
+#   GRAPH_MAILBOX                                           mailbox that receives the email
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY                 PRODUCTION project
+#   BED_SENDER_DOMAINS                                      trusted sender domains, e.g. smcares.org
+#   NOTIFY_EMAILS                                           comma-separated
+#
+# Optional repo variable (… → Actions → Variables):
+#   MENU_SHADOW_MODE   unset or anything but "false" = shadow (record and email
+#                      only, change nothing). Set to exactly "false" to publish.
+
+name: Weekly menu
+
+on:
+  workflow_dispatch:        # started by Supabase, or manually from the Actions tab
+
+# Never two runs at once: a second run waits for the first instead of
+# cancelling it, so a publish is never interrupted halfway.
+concurrency:
+  group: weekly-menu
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  weekly-menu:
+    if: github.repository == 'nickaustinn/SMCS-Website'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"   # latest 22.x; native TypeScript needs >= 22.18
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run weekly menu automation
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          GRAPH_MAILBOX: ${{ secrets.GRAPH_MAILBOX }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BED_SENDER_DOMAINS: ${{ secrets.BED_SENDER_DOMAINS }}
+          NOTIFY_EMAILS: ${{ secrets.NOTIFY_EMAILS }}
+          MENU_SHADOW_MODE: ${{ vars.MENU_SHADOW_MODE || 'true' }}
+        run: node --no-warnings scripts/automation/weekly-menu.ts

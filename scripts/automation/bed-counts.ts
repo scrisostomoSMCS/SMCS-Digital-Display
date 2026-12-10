@@ -26,21 +26,30 @@
 // Logs message ids and statuses only. Never logs secrets, subjects, senders,
 // or bodies.
 
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseBedEmail, type BedCounts } from "./parseBedEmail.ts";
+import { getGraphToken, listMessagesSince, type GraphMessage } from "./graph.ts";
 import {
-  getGraphToken,
-  getInternetMessageHeaders,
-  listMessagesSince,
-  sendMail,
-  type GraphMessage,
-  type MessageHeader,
-} from "./graph.ts";
+  REPLY_OR_FORWARD,
+  checkTrust,
+  handleRunError,
+  isNewSender as isNewJobSender,
+  makeLog,
+  messageKey,
+  notify,
+  pacificMidnightUtc,
+  pacificParts,
+  readEnv,
+  recordRun,
+  senderOf,
+  serviceClient,
+  type Ctx,
+  type Job,
+  type Trust,
+} from "./shared.ts";
 
 const JOB = "bed_counts";
-const TZ = "America/Los_Angeles";
 const NO_EMAIL_AFTER_HOUR = 12;
-const REPLY_OR_FORWARD = /^\s*(re|fw|fwd)\s*:/i;
 
 type Mapped = { id: string; count: number }[];
 
@@ -71,210 +80,14 @@ function mapCounts(d: BedCounts): Mapped {
   ];
 }
 
-const log = (line: string) => console.log(`[bed-counts] ${line}`);
-
-// ---------------------------------------------------------------------------
-// Pacific time
-
-function pacificParts(at: Date) {
-  const f = new Intl.DateTimeFormat("en-US", {
-    timeZone: TZ,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  });
-  const p = Object.fromEntries(f.formatToParts(at).map((x) => [x.type, x.value]));
-  return {
-    date: `${p.year}-${p.month}-${p.day}`,
-    hour: Number(p.hour),
-    wallIso: `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}Z`,
-  };
-}
-
-// The UTC instant of 00:00 Pacific on `date` (YYYY-MM-DD). Converges in two
-// steps, using the offset in effect at midnight itself, so DST-switch days are
-// right.
-function pacificMidnightUtc(date: string): Date {
-  const target = Date.parse(`${date}T00:00:00Z`);
-  let guess = target;
-  for (let i = 0; i < 3; i++) {
-    guess += target - Date.parse(pacificParts(new Date(guess)).wallIso);
-  }
-  return new Date(guess);
-}
-
-// ---------------------------------------------------------------------------
-// Env
-
-type Env = {
-  tenantId?: string;
-  clientId?: string;
-  clientSecret?: string;
-  mailbox?: string;
-  supabaseUrl?: string;
-  serviceRoleKey?: string;
-  domains: string[];
-  notifyTo: string[];
-  shadow: boolean;
-  missing: string[];
-};
-
-function readEnv(): Env {
-  const get = (k: string) => process.env[k]?.trim() || undefined;
-  const list = (k: string) =>
-    (get(k) ?? "")
-      .split(",")
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
-
-  const env: Env = {
-    tenantId: get("AZURE_TENANT_ID"),
-    clientId: get("AZURE_CLIENT_ID"),
-    clientSecret: get("AZURE_CLIENT_SECRET"),
-    mailbox: get("GRAPH_MAILBOX"),
-    supabaseUrl: get("SUPABASE_URL"),
-    serviceRoleKey: get("SUPABASE_SERVICE_ROLE_KEY"),
-    domains: list("BED_SENDER_DOMAINS").map((d) => d.replace(/^@+/, "")).filter(Boolean),
-    notifyTo: list("NOTIFY_EMAILS"),
-    shadow: process.env.SHADOW_MODE !== "false",
-    missing: [],
-  };
-  const required: [string, unknown][] = [
-    ["AZURE_TENANT_ID", env.tenantId],
-    ["AZURE_CLIENT_ID", env.clientId],
-    ["AZURE_CLIENT_SECRET", env.clientSecret],
-    ["GRAPH_MAILBOX", env.mailbox],
-    ["SUPABASE_URL", env.supabaseUrl],
-    ["SUPABASE_SERVICE_ROLE_KEY", env.serviceRoleKey],
-    ["BED_SENDER_DOMAINS", env.domains.length ? true : undefined],
-    ["NOTIFY_EMAILS", env.notifyTo.length ? true : undefined],
-  ];
-  env.missing = required.filter(([, v]) => v === undefined).map(([k]) => k);
-  return env;
-}
-
-// ---------------------------------------------------------------------------
-// Shared context: whatever is available, so the error path can still record
-// and notify when only part of the setup succeeded.
-
-type Ctx = {
-  env: Env;
-  today: string;
-  db?: SupabaseClient;
-  token?: string;
-};
-
-type RunStatus = "shadow" | "published" | "held" | "no_email" | "error";
-
-async function recordRun(
-  ctx: Ctx,
-  row: {
-    status: RunStatus;
-    source_message_id?: string | null;
-    report_date?: string | null;
-    payload?: unknown;
-    errors?: unknown;
-  },
-): Promise<void> {
-  if (!ctx.db) throw new Error("Supabase client not available");
-  const { error } = await ctx.db.from("automation_runs").insert({ job: JOB, ...row });
-  if (error) throw new Error(`Recording ${row.status} run failed: ${error.message}`);
-  log(`run: ${row.status}${row.source_message_id ? ` (msg ${row.source_message_id})` : ""}`);
-}
-
-async function notify(ctx: Ctx, subjectTail: string, lines: string[]): Promise<void> {
-  const { env } = ctx;
-  if (!env.mailbox || !env.notifyTo.length) throw new Error("Notify settings missing");
-  if (!ctx.token) {
-    if (!env.tenantId || !env.clientId || !env.clientSecret) {
-      throw new Error("Graph credentials missing");
-    }
-    ctx.token = await getGraphToken(env.tenantId, env.clientId, env.clientSecret);
-  }
-  await sendMail(
-    ctx.token,
-    env.mailbox,
-    env.notifyTo,
-    `[Bulletin] Bed counts: ${subjectTail}`,
-    lines.join("\n"),
-  );
-  log(`notified: ${subjectTail}`);
-}
+const log = makeLog("bed-counts");
+const JOB_CONFIG: Job = { name: JOB, subject: "Bed counts", log };
 
 const countLines = (mapped: Mapped) =>
   mapped.map(({ id, count }) => `  ${BED_LABELS[id] ?? id}: ${count}`);
 
-const messageKey = (m: GraphMessage) => m.internetMessageId || m.id;
-const senderOf = (m: GraphMessage) => (m.from?.emailAddress?.address ?? "").trim().toLowerCase();
-
-// ---------------------------------------------------------------------------
-// Sender trust
-
-type Trust = {
-  trusted: boolean;
-  domainOk: boolean;
-  internal: boolean | null; // null: not checked because the domain already failed
-  reason: string | null; // why untrusted, for the held notification
-};
-
-// Domain of a single-"@" address, or null. "a@b@smcares.org" is rejected.
-function domainOf(address: string): string | null {
-  const at = address.indexOf("@");
-  if (at <= 0 || at !== address.lastIndexOf("@") || at === address.length - 1) return null;
-  return address.slice(at + 1);
-}
-
-// null when the message provably originated inside our tenant, else the reason.
-function originProblem(headers: MessageHeader[], tenantId: string): string | null {
-  const values = (name: string) =>
-    headers.filter((h) => h.name.toLowerCase() === name).map((h) => h.value.trim().toLowerCase());
-  const orgAuthAs = values("x-ms-exchange-organization-authas");
-  const tenantAuthAs = values("x-ms-exchange-crosstenant-authas");
-  const tenantIds = values("x-ms-exchange-crosstenant-id");
-
-  if (!orgAuthAs.length || !tenantAuthAs.length || !tenantIds.length) {
-    return "origin headers missing, so it cannot be confirmed as sent from inside SMCS";
-  }
-  if (!tenantIds.every((v) => v === tenantId.toLowerCase())) {
-    return "sent from a different Microsoft 365 organization";
-  }
-  if (!orgAuthAs.every((v) => v === "internal") || !tenantAuthAs.every((v) => v === "internal")) {
-    return "not sent by a signed-in SMCS Microsoft 365 account";
-  }
-  return null;
-}
-
-async function checkTrust(ctx: Ctx, msg: GraphMessage, sender: string): Promise<Trust> {
-  const domain = domainOf(sender);
-  if (!domain || !ctx.env.domains.includes(domain)) {
-    return {
-      trusted: false,
-      domainOk: false,
-      internal: null,
-      reason: `sender domain is not one of: ${ctx.env.domains.join(", ")}`,
-    };
-  }
-  const headers = await getInternetMessageHeaders(ctx.token!, ctx.env.mailbox!, msg.id);
-  const problem = originProblem(headers, ctx.env.tenantId!);
-  return { trusted: problem === null, domainOk: true, internal: problem === null, reason: problem };
-}
-
 // True when this sender has never been taken as a shadow/published source.
-async function isNewSender(db: SupabaseClient, sender: string): Promise<boolean> {
-  const { data, error } = await db
-    .from("automation_runs")
-    .select("id")
-    .eq("job", JOB)
-    .in("status", ["shadow", "published"])
-    .eq("payload->>sender", sender)
-    .limit(1);
-  if (error) throw new Error(`Reading automation_runs failed: ${error.message}`);
-  return (data ?? []).length === 0;
-}
+const isNewSender = (db: SupabaseClient, sender: string) => isNewJobSender(db, JOB, sender);
 
 type Candidate = {
   msg: GraphMessage;
@@ -456,68 +269,22 @@ async function run(ctx: Ctx): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const env = readEnv();
+  const env = readEnv("SHADOW_MODE");
   if (process.env.BED_SENDER_ALLOWLIST?.trim()) {
     log("note: BED_SENDER_ALLOWLIST is no longer used; trust comes from BED_SENDER_DOMAINS");
   }
-  const ctx: Ctx = { env, today: pacificParts(new Date()).date };
-  if (env.supabaseUrl && env.serviceRoleKey) {
-    ctx.db = createClient(env.supabaseUrl, env.serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
-  }
+  const ctx: Ctx = { job: JOB_CONFIG, env, today: pacificParts(new Date()).date };
+  ctx.db = serviceClient(env);
 
   try {
     await run(ctx);
   } catch (err) {
-    // 6) Record, notify, exit 1. Each step is best-effort so a failure here
-    // never hides the original error.
-    const message = err instanceof Error ? err.message : String(err);
-    log(`run: error (${message})`);
-
-    // Once-a-day email: Supabase dispatches this job every 15 minutes, so a
-    // persistent failure would otherwise email on every run. Every error is
-    // still recorded. Checked before recording this one; if the check itself
-    // fails, notify anyway.
-    let notifiedToday = false;
-    if (ctx.db) {
-      try {
-        const { data, error } = await ctx.db
-          .from("automation_runs")
-          .select("id")
-          .eq("job", JOB)
-          .eq("status", "error")
-          .eq("report_date", ctx.today)
-          .limit(1);
-        if (error) throw new Error(error.message);
-        notifiedToday = (data ?? []).length > 0;
-      } catch (e) {
-        log(`could not check earlier errors: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    }
-
-    try {
-      await recordRun(ctx, { status: "error", report_date: ctx.today, errors: { message } });
-    } catch (e) {
-      log(`could not record error run: ${e instanceof Error ? e.message : String(e)}`);
-    }
-
-    if (notifiedToday) {
-      log("error notification skipped (already sent today)");
-    } else {
-      try {
-        await notify(ctx, "error", [
-          "The bed-count automation failed.",
-          "",
-          `Error: ${message}`,
-          "",
-          "Further errors today are recorded but not emailed.",
-        ]);
-      } catch (e) {
-        log(`could not send error notification: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    }
-    process.exitCode = 1;
+    // 6) Record, notify, exit 1 (see handleRunError in shared.ts): at most one
+    // error email per day; every error is recorded.
+    await handleRunError(ctx, err, {
+      reportDate: ctx.today,
+      failedLine: "The bed-count automation failed.",
+    });
   }
 }
 

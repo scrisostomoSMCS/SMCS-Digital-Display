@@ -26,3 +26,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# real menu images for the offline OCR test (scripts/automation/test-menu-ocr.ts)
+/scripts/automation/test-images/
