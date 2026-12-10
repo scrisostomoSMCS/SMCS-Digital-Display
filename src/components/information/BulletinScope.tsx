@@ -10,8 +10,9 @@ import { createContext, useContext, type ReactNode } from "react";
                                       of their own, so show every location's
                                       items (staff only ever see this);
     { kind: "screen", locationId }    the live /information display; null when
-                                      the URL has no ?location= or names an
-                                      unknown one, which shows none.
+                                      it resolves to no location (see
+                                      ScreenBulletin) or an unknown one,
+                                      which shows none.
 
   Defaults to preview, so a renderer used outside InformationDisplay can never
   quietly behave like a wall screen.

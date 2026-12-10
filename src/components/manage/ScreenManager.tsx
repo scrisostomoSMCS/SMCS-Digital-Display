@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, MonitorCog, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Copy, ExternalLink, MonitorCog, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   fetchBulletinLocations,
   locationSlug,
@@ -24,15 +24,27 @@ import { inputClass, labelClass, smallBtn } from "./editorFields";
   The screen ID is fixed once created: it is baked into that TV's Yodeck URL,
   and changing it here would silently orphan the TV. To change it, remove and
   re-add (and update the URL in Yodeck).
+
+  The location is NOT in the URL: the TV looks it up from this screen record
+  at boot and at every 5-minute check-in (migration 0039, ScreenBulletin), so
+  changing a screen's location here reaches the TV on its own.
 */
 
-// The URL a TV should load: its location's rotation (if any) plus its ID.
-function screenPath(screen: Pick<Screen, "id" | "locationId">, locations: BulletinLocation[]) {
+// The URL a TV should load. Older URLs that also carry ?location= keep
+// working; the screen record wins over them whenever it names a location.
+function screenPath(screen: Pick<Screen, "id">) {
+  return `/information?${new URLSearchParams({ screen: screen.id }).toString()}`;
+}
+
+/*
+  What the Preview button opens: the location this screen's saved record
+  points at, as ?location=, and deliberately without ?screen=. Opening a URL
+  with ?screen= sends a health check-in, so previewing with it would mark the
+  TV Online from a staff laptop.
+*/
+function previewPath(screen: Pick<Screen, "locationId">, locations: BulletinLocation[]) {
   const slug = locations.find((l) => l.id === screen.locationId)?.slug;
-  const params = new URLSearchParams();
-  if (slug) params.set("location", slug);
-  params.set("screen", screen.id);
-  return `/information?${params.toString()}`;
+  return slug ? `/information?location=${encodeURIComponent(slug)}` : "/information";
 }
 
 function LocationSelect({
@@ -155,7 +167,7 @@ export default function ScreenManager({
   async function copyUrl(screen: Screen) {
     try {
       await navigator.clipboard.writeText(
-        `${window.location.origin}${screenPath(screen, locations)}`,
+        `${window.location.origin}${screenPath(screen)}`,
       );
       setCopied(screen.id);
       setTimeout(() => setCopied(null), 2000);
@@ -245,7 +257,7 @@ export default function ScreenManager({
                 : idTaken
                   ? "A screen with that ID already exists."
                   : effectiveId
-                    ? `Yodeck URL: ${screenPath({ id: effectiveId, locationId: newLocation || null }, locations)}`
+                    ? `Yodeck URL: ${screenPath({ id: effectiveId })}`
                     : "The ID is part of this TV's Yodeck URL and can't be changed later."}
             </p>
           </form>
@@ -287,10 +299,12 @@ export default function ScreenManager({
                           locations={locations}
                         />
                       </label>
-                      {editLocation !== (screen.locationId ?? "") && (
-                        <p className="text-sm font-semibold text-blue">
-                          Changing the location changes this TV&rsquo;s URL. Update
-                          it in Yodeck after saving.
+                      {/* No "No location" variant: a TV still on an older URL
+                          with ?location= falls back to that location then. */}
+                      {editLocation && editLocation !== (screen.locationId ?? "") && (
+                        <p className="text-sm text-ink/70">
+                          The TV switches to the new location on its own within
+                          about 5 minutes of saving.
                         </p>
                       )}
                       <div className="flex flex-wrap gap-2">
@@ -320,7 +334,7 @@ export default function ScreenManager({
                             {screen.locationName ?? "No location"}
                           </p>
                           <p className="mt-1 break-all text-sm text-ink/60">
-                            {screenPath(screen, locations)}
+                            {screenPath(screen)}
                           </p>
                         </div>
                         <button
@@ -346,6 +360,16 @@ export default function ScreenManager({
                           )}
                           {copied === screen.id ? "Copied" : "Copy URL"}
                         </button>
+                        <a
+                          href={previewPath(screen, locations)}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Preview ${screen.name} (opens in a new tab)`}
+                          className="flex min-h-11 items-center gap-2 border-2 border-ink/30 px-3 py-2 text-sm font-semibold text-ink hover:border-blue hover:text-blue lg:min-h-0"
+                        >
+                          <ExternalLink size={18} aria-hidden="true" />
+                          Preview
+                        </a>
                         <button
                           type="button"
                           onClick={() => startEdit(screen)}

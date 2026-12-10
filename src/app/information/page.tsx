@@ -1,5 +1,4 @@
-import InformationDisplay from "@/components/information/InformationDisplay";
-import ScreenHeartbeat from "@/components/information/ScreenHeartbeat";
+import ScreenBulletin from "@/components/information/ScreenBulletin";
 import BuildVersionWatcher from "@/components/information/BuildVersionWatcher";
 import { bulletinFontClass } from "@/lib/bulletinFonts";
 
@@ -18,8 +17,10 @@ export const metadata = {
   context — a size-conditional layout here is what previously made an embedded
   bulletin fall apart into a stack of slides.
 
-  ?screen=<id> identifies the physical TV for health monitoring (see
-  ScreenHeartbeat). It never affects what renders; without it, nothing checks in.
+  ?screen=<id> identifies the physical TV: it checks in for health monitoring
+  (ScreenHeartbeat) and, when its screen record names a location, that location
+  decides what renders, ahead of ?location= (ScreenBulletin, migration 0039).
+  Without it, nothing checks in and ?location= alone decides, as before.
 
   BuildVersionWatcher reloads the page onto newly deployed code, at a slide
   switch. Data updates on its own; code otherwise never would on an open TV.
@@ -42,8 +43,13 @@ export default async function InformationPage({
     <div
       className={`${bulletinFontClass} h-dvh w-full overflow-hidden`}
     >
-      <InformationDisplay locationSlug={location} />
-      <ScreenHeartbeat screenId={screen} />
+      {/* Keyed on the params so a client-side change to them starts fresh
+          instead of carrying over the previous URL's resolved location. */}
+      <ScreenBulletin
+        key={`${location ?? ""}|${screen ?? ""}`}
+        locationSlug={location}
+        screenId={screen}
+      />
       <BuildVersionWatcher />
     </div>
   );

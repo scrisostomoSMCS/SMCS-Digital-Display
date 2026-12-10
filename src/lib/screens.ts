@@ -3,7 +3,9 @@ import { supabase } from "./supabase";
 /*
   Screen health monitoring. Each wall TV loads /information?screen=<id> and
   checks in through the screen_heartbeat RPC (migration 0026); staff see the
-  results on /manage/health and register screens there.
+  results on /manage/health and register screens there. At each check-in the
+  TV also asks which location it belongs to (fetchScreenLocationSlug, 0039),
+  so the screen record, not the URL, decides what it shows.
 
   The DATABASE owns the clock: last_seen and last_content_sync are stamped with
   Postgres now() inside the RPC, and status is derived at read time
@@ -172,6 +174,32 @@ export async function probeContent(): Promise<boolean> {
     return !error;
   } catch {
     return false;
+  }
+}
+
+/*
+  Which location's rotation this TV should show, from its screen record
+  (screen_location_slug, migration 0039). Three answers, kept apart because
+  the caller treats them differently:
+    { ok: true, slug: "dining-room" }  the screen belongs to that location
+    { ok: true, slug: null }           unregistered, or registered with no location
+    { ok: false }                      the call failed (offline, or 0039 not applied)
+  Never throws, like the heartbeat.
+*/
+export type ScreenLocationLookup = { ok: true; slug: string | null } | { ok: false };
+
+export async function fetchScreenLocationSlug(
+  screenId: string,
+): Promise<ScreenLocationLookup> {
+  try {
+    const { data, error } = await supabase.rpc("screen_location_slug", {
+      p_screen_id: screenId,
+    });
+    if (error) return { ok: false };
+    const slug = typeof data === "string" ? data.trim().toLowerCase() : "";
+    return { ok: true, slug: slug || null };
+  } catch {
+    return { ok: false };
   }
 }
 

@@ -11,7 +11,8 @@ import { supabase } from "./supabase";
     * Every item expires (EXPIRY_CHOICES, at most 30 days). RLS hides expired
       rows from every reader; the display also re-checks the time itself.
     * Every item belongs to one bulletin location and only shows on that
-      location's screens (?location=). A bulletin without a location — the
+      location's screens (the screen record's location, else ?location=;
+      see ScreenBulletin). A bulletin without a location — the
       plain /information URL, embedded on the public website — shows none.
     * The item text is free text, so the editor asks staff to describe the
       thing only (no owner's name or ID details).

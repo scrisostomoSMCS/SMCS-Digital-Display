@@ -732,7 +732,7 @@ function WeatherView({ content, theme }: { content: unknown; theme: SlideTheme }
   Items come from the live store (lib/useLostFound) and are filtered here for
   this screen's location and re-checked against the clock, so an expired item
   leaves on time. The manage preview shows every location's items; a wall
-  screen with no ?location= shows none. With the flag off, or nothing to
+  screen with no resolved location shows none. With the flag off, or nothing to
   list, this draws nothing (and the rotation leaves the slide out). Past the
   grid's capacity the rest are summed up rather than shrunk to fit.
 */

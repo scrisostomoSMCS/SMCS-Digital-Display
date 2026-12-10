@@ -439,7 +439,8 @@ export default function InformationDisplay({ locationSlug }: { locationSlug?: st
             before the incoming one mounts, so exactly one slide exists in the
             tree at a time and it always covers the canvas exactly. */}
         {/* Tells location-bound slides (lost & found) which screen this is:
-            a wall screen scoped to its ?location=, or none without one. */}
+            a wall screen scoped to its resolved location (screen record,
+            else ?location=; see ScreenBulletin), or none without one. */}
         <BulletinScopeProvider value={{ kind: "screen", locationId }}>
           {/* TopBand: slides that use the top of the canvas give it up while
               the bed panel or an announcement is floating over it. */}
