@@ -297,8 +297,6 @@ you have the TV's URL.
 [StarTech universal TV accessory mount](https://www.cdw.com/product/startech-universal-tv-accessory-mount-adjustable-behind-tv-or-wall-mount/6344424),
 fixed behind the TV or on the wall. Use the same mount for new screens.
 
-> TODO (Nick): Who installs the mounts.
-
 ### Power
 
 - [ ] Plug the TV and the player into a power source that is **not on a light
@@ -520,7 +518,8 @@ dates in that week, and 2 of breakfast / lunch / dinner.
    ```
 3. **Common causes:**
    - **401 or 404 in `net._http_response`:** the GitHub token stored in
-     Supabase Vault as `github_dispatch_token` has expired or lost access.
+     Supabase Vault as `github_dispatch_token` has lost access. It is set to never
+     expire, so this usually means it was revoked or its permissions changed.
      SMCS IT creates a new fine-grained token (this repository only, "Actions:
      Read and write") and replaces the Vault secret.
    - **Workflow shows as "skipped":** the repository was moved or renamed. Each
@@ -532,10 +531,8 @@ dates in that week, and 2 of breakfast / lunch / dinner.
    - **Missing secrets:** the job fails early and names the missing variable.
      The names are listed at the top of each workflow file.
 
-SMCS IT receives the `NOTIFY_EMAILS` alerts for both jobs.
-
-> TODO (Nick): When the GitHub dispatch token (`github_dispatch_token`)
-> expires.
+SMCS IT receives the `NOTIFY_EMAILS` alerts for both jobs. The GitHub
+dispatch token (`github_dispatch_token`) is set to never expire.
 
 ### Supabase paused or down
 
