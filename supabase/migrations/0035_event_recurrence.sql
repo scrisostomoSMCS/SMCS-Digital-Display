@@ -15,7 +15,7 @@
 --                                      null = repeats indefinitely
 --   recurrence_exceptions  date[]      single dates skipped ("Skip … only")
 --
--- Times follow the fixed-UTC wall-clock convention (AGENTS.md): weekdays and
+-- Times follow the fixed-UTC wall-clock convention (CONTRIBUTING.md): weekdays and
 -- dates are taken from starts_at AT TIME ZONE 'UTC', never local time.
 --
 -- RLS: unchanged. The existing staff insert/update/delete and read policies on

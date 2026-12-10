@@ -6,7 +6,7 @@ import type { DashboardEvent } from "./events";
   Supabase: every calendar, the Digital Schedule, and the manage editor call
   expandEvents with the range they display.
 
-  Everything is UTC wall-clock (see AGENTS.md): the weekday, the date, and the
+  Everything is UTC wall-clock (see CONTRIBUTING.md): the weekday, the date, and the
   time of day all come from the stored UTC fields, never the viewer's timezone.
 */
 

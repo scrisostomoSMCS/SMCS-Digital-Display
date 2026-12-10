@@ -594,7 +594,7 @@ Useful to know:
 
 ## 7. Architecture and conventions
 
-The full rules are in **[AGENTS.md](AGENTS.md)**; read it before changing
+The full rules are in **[CONTRIBUTING.md](CONTRIBUTING.md)**; read it before changing
 code. The essentials:
 
 - **Stack:** Next.js 15 App Router, React 19, strict TypeScript, Tailwind CSS 4,

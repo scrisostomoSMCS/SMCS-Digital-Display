@@ -1,4 +1,8 @@
-# AGENTS.md
+# Contributing
+
+Guidelines for developers working on this repository. For setup, setting up
+screens, troubleshooting, and deployment walkthroughs, see
+[README.md](README.md).
 
 ## Application
 
@@ -18,6 +22,8 @@ The app uses Next.js 15 App Router, React 19, strict TypeScript, Tailwind CSS 4,
 - `src/components/`: shared UI plus feature folders for `admin`, `auth`, `calendar`, `dashboard`, `information`, `manage`, and `schedule`.
 - `src/lib/`: Supabase browser/server clients, query and mutation functions, shared types, display configuration, and static fallback content.
 - `supabase/migrations/`: ordered SQL schema, RLS, Realtime, RPC, and Storage changes. These files are the database source of truth.
+- `scripts/automation/`: standalone Node scripts for the bed-count and weekly-menu email automations. They run TypeScript directly (Node 22.18+) and deliberately use no Next.js or `@/` imports.
+- `.github/workflows/`: scheduled and on-demand jobs: `bed-counts.yml`, `weekly-menu.yml`, and `supabase-keepalive.yml`. Their secrets are stored in the GitHub repository settings, which SMCS IT owns.
 - `public/`: checked-in site images.
 - `docs/`: screenshots and the Supabase confirmation-email template.
 - `src/app/globals.css`: Tailwind import, design tokens, base accessibility rules, and scoped FullCalendar/display styling.
@@ -30,13 +36,13 @@ No Node version is pinned in this repository. Use the committed npm lockfile:
 npm ci
 ```
 
-The current application requires `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. Use `.env.example` only as a name template and supply values locally; never commit or print them.
+The current application requires `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. Use `.env.example` only as a name template and supply values locally; never commit or share them.
 
 ```sh
 npm run dev
 ```
 
-The development server uses Next.js's default local URL, `http://localhost:3000`.
+The development server uses Next.js's default local URL, `http://localhost:3000`. Run one dev server at a time.
 
 ## Verification Commands
 
@@ -46,16 +52,19 @@ npm run build
 npm run start
 ```
 
-- `npm run lint` runs the configured Next.js ESLint checks. It currently passes, but Next.js reports that `next lint` is deprecated for a future major version.
-- `npm run build` creates the production build and runs Next.js lint/type validation; it currently passes.
+- `npm run lint` runs the configured Next.js ESLint checks. Next.js reports that `next lint` is deprecated for a future major version.
+- `npm run build` creates the production build and runs Next.js lint/type validation.
 - `npm run start` serves an existing production build.
-- There is no test script, test suite, or standalone type-check script. Do not invent commands for them; use `npm run build` for the available type validation.
+- There is no test script, test suite, or standalone type-check script. Use `npm run build` for type validation.
+- **Don't run `npm run build` while `npm run dev` is running.** Both write to the `.next` folder. Stop the dev server first, and never run development and production builds at the same time against the same `.next` directory. `npm run lint` is safe to run alongside the dev server.
 
 ## Deployment
 
 This is a standard Next.js application and can be deployed on Vercel with `npm run build`. There is no `vercel.json` or other checked-in Vercel project configuration, so do not assume custom redirects, regions, build settings, or a linked Vercel project. Configure the two required public Supabase environment variables in each deployment environment without exposing their values.
 
-Database deployment is separate from the web deployment. Apply `supabase/migrations/*.sql` to Supabase in numeric order; the migration comments currently direct maintainers to the Supabase SQL Editor. RLS is the authorization boundary, Realtime publications drive live updates, and migration `0008` creates the public `slide-images` Storage bucket and its staff-write policies.
+Database deployment is separate from the web deployment. Apply `supabase/migrations/*.sql` to Supabase in numeric order; the migration comments direct maintainers to the Supabase SQL Editor. RLS is the authorization boundary, Realtime publications drive live updates, and migration `0008` creates the public `slide-images` Storage bucket and its staff-write policies.
+
+**Release order:** if a change includes a new migration, apply it to the dev Supabase project, then to production, **before** releasing the code to production. List the migration files that need applying in the commit or pull request description.
 
 ## Architecture And Conventions
 
@@ -76,71 +85,22 @@ Database deployment is separate from the web deployment. Apply `supabase/migrati
 - The Live Calendar info bar (`INFO_BAR_ITEMS` in `dashboardConfig.ts`) and the header contact details (`siteConfig.ts`) hold the real SMCS values but are code-edited, not staff-editable, and the phone/email are duplicated across both files.
 - `informationContent.ts` identifies its built-in copy as sample/fallback content, although staff can override it through Supabase.
 - Client self-registration and a staff/admin assignment path for personal `signups` are not implemented. The current database trigger allows only the configured staff email domain to create users.
-- `.env.example` and `src/lib/README.md` were rewritten to match the current code (three required env vars; the real `src/lib` contents). Some inline comments elsewhere still use "Phase 1/2/3" language; trust current imports and implementation over phase labels.
-- The worktree was clean when this file was requested; there was no pre-existing uncommitted diff to preserve or document. Recent history primarily changes signup/login wording, the admin panel/sidebar, manage-page usability, and per-event colors.
+- Some inline comments still use "Phase 1/2/3" labels. Trust the current code over them.
 
-## Working Style
+## Contribution Guidelines
 
-* Prefer small, targeted changes over large rewrites.
-* Preserve the existing architecture and coding style unless I explicitly request otherwise.
-* Do not remove or replace working functionality without explaining why.
-* Do not add unnecessary dependencies.
-* Read existing related code before modifying it.
-* Do not make assumptions when the answer can be determined from the repository.
-* Run the relevant build, test, lint, or type-check commands after making changes when available.
-* Clearly explain what files were changed and what was done.
+- Keep changes small and focused. Preserve the existing architecture and coding style unless a change to them has been agreed.
+- Read the related code before modifying it, and check the repository for the answer before assuming.
+- If you remove or replace working functionality, explain why in the description.
+- Avoid adding dependencies unless they are clearly needed.
+- Explain what changed and why in commit and pull request descriptions.
+- Run `npm run lint`, and `npm run build` (with the dev server stopped), before pushing.
+- Don't rewrite history on shared branches (`dev`, `main`): no force-pushes, rebases, or amended commits that others may already have.
 
-## Git Rules
+## Security
 
-* Never run `git commit`.
-* Never amend a commit.
-* Never push to any remote.
-* Never create, rename, switch, merge, or delete branches.
-* Never run rebase, reset, cherry-pick, revert, or any command that modifies git history.
-* Never stage files with `git add`.
-* Never stash or delete uncommitted work.
-* Never discard, overwrite, or revert changes that I made or that another coding agent made.
-* I will personally review, stage, commit, and push all changes.
-
-Codex may use only read-only git commands for context, including:
-
-* `git status`
-* `git diff`
-* `git log`
-* `git show`
-* `git branch --show-current`
-
-## Security Rules
-
-* Never print, expose, copy, or commit secrets.
-* Do not include values from `.env` files in responses or generated files.
-* Do not modify environment variables unless I explicitly request it.
-* Do not commit credentials, API keys, tokens, or private configuration.
-* Do not expose private repository information outside this project.
-
-## Development Server
-
-The user manages the development server manually.
-
-- Assume the application is already running at `http://localhost:3000`.
-- Never run `npm run dev` or start a development server unless the user explicitly requests it.
-- Never start a second development server on another port (3001, 3002, etc.).
-- If `http://localhost:3000` is unavailable or unreachable, ask the user before attempting to start a server.
-- When verifying UI changes, use the existing application running on `http://localhost:3000` whenever possible.
-- You may run one-time verification commands such as `npm run build` and `npm run lint`, but do not leave any long-running background processes running.
-- If you accidentally start a development server, stop it before completing the task.
-
-## Next.js Build Safety
-
-- The user normally keeps `npm run dev` running on `http://localhost:3000`.
-- Do not run `npm run build` while the development server is running.
-- Before running a production build, ask the user to stop the development server.
-- Do not run `npm run start` unless the user explicitly requests production-server testing.
-- Use `npm run lint` for routine verification while the development server is running.
-- If a full production build is necessary, tell the user first so the development server can be stopped.
-- Never run development and production build processes concurrently against the same `.next` directory.
-
-## Release Order
-
-- Any change that includes a new migration: apply it to dev, then to prod, BEFORE running `git release`.
-- When a task adds a migration, end your summary with a reminder listing which migration files must be applied to prod before deploying.
+- Never commit secrets, credentials, API keys, tokens, or private configuration.
+- Never copy values from `.env` files into code, docs, issues, or other generated files.
+- Never put the Supabase service-role key in browser code or in a `NEXT_PUBLIC_` variable.
+- Coordinate with SMCS IT before changing environment variables or secrets in Vercel or GitHub; they own both.
+- Don't share private repository information outside this project.

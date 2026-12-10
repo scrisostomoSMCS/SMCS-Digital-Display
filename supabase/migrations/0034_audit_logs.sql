@@ -239,7 +239,7 @@ returns text language sql stable set search_path = public as $$
   end;
 $$;
 
--- Calendar times are a fixed UTC wall clock (see AGENTS.md), so they are
+-- Calendar times are a fixed UTC wall clock (see CONTRIBUTING.md), so they are
 -- formatted in UTC here, never converted to Pacific.
 create or replace function public.audit_event_when(p_event jsonb)
 returns text language plpgsql stable set search_path = public as $$
