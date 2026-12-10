@@ -28,12 +28,15 @@
 //     is checked, not only those with attachments) or attached as a file,
 //     that is a PNG, JPEG or WebP by file signature, at most 10 MB, at least
 //     300 px on its shorter side (smaller images, such as signature logos, are
-//     not OCR'd), and whose OCR text has >= 5 weekday names and >= 3 dates
-//     inside this Monday-Sunday week (PASS; dates OCR garbled are allowed);
+//     not OCR'd), and whose OCR text has >= 5 weekday names, >= 3 dates
+//     inside this Monday-Sunday week (dates OCR garbled are allowed), and >= 2
+//     of BREAKFAST / LUNCH / DINNER (PASS);
 //   * from a TRUSTED sender (same rule as bed counts: see shared.ts);
 //   * the newest such email wins, if newer than one already taken this week.
-// A trusted NEAR-MISS (>= 3 weekday names, not a PASS) or an untrusted PASS is
-// recorded as 'held' and emailed with the image. Anything else gets no row.
+// A trusted NEAR-MISS (>= 3 weekday names, not a PASS; this includes a weekly
+// flyer with weekdays and dates but no meal words, held with the reason "no
+// meal words found") or an untrusted PASS is recorded as 'held' and emailed
+// with the image. Anything else gets no row.
 //
 // Logs message ids, verdicts, and statuses only. Never logs secrets, subjects,
 // senders, file names, bodies, or OCR text.
@@ -119,6 +122,7 @@ const payloadFor = (c: Candidate, extra: Record<string, unknown> = {}) => ({
     weekdays: c.image.score.weekdays,
     dates: c.image.score.dates,
     datesOutsideWeek: c.image.score.datesOutsideWeek,
+    meals: c.image.score.meals,
   },
   image: {
     type: c.image.type,
@@ -154,6 +158,7 @@ function imageDetails(
       "",
       `Weekday names found (${image.score.weekdays.length}/7): ${image.score.weekdays.join(", ") || "none"}`,
       `Dates in this week found (${image.score.dates.length}): ${image.score.dates.join(", ") || "none"}`,
+      `Meal words found (${image.score.meals.length}/3): ${image.score.meals.join(", ") || "none"}`,
       `Image: ${image.type.toUpperCase()}, ${dims}, ${image.bytes.length} bytes`,
       fits ? "The image is attached." : tooLarge,
     ],
@@ -280,7 +285,9 @@ async function run(ctx: MenuCtx): Promise<void> {
       const sender = senderOf(m);
       const trust = await checkTrust(ctx, m, sender);
       const c: Candidate = { msg: m, key, sender, image, trust };
-      const counts = `${image.score.weekdays.length} weekday(s), ${image.score.dates.length} date(s)`;
+      const counts =
+        `${image.score.weekdays.length} weekday(s), ${image.score.dates.length} date(s), ` +
+        `${image.score.meals.length} meal word(s)`;
       if (image.score.verdict === "pass" && trust.trusted) {
         log(`msg ${key}: menu (${counts})`);
         passes.push(c);

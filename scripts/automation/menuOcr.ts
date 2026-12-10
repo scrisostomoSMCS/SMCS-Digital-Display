@@ -11,7 +11,12 @@
 // seven dates as OCR commonly garbles it: each "/" dropped or read as 1, |, l,
 // or I (e.g. 11/20/2026 read as "1112012026"). Only the target week's dates
 // are searched for in garbled form, so a stray number elsewhere cannot count.
+// AND at least 2 of the meal words BREAKFAST, LUNCH, DINNER (any case; plurals
+// count), so a weekly staff schedule or activity calendar, which has the
+// weekdays and dates but no meals, is never published.
 // NEAR-MISS = at least 3 weekday names but not a PASS (held for a person).
+// That includes an image that meets the weekday and date rules but not the
+// meal-word one.
 // Anything else is not a menu.
 
 import path from "node:path";
@@ -119,12 +124,16 @@ export const WEEKDAYS = [
   "sunday",
 ] as const;
 
+export const MEALS = ["breakfast", "lunch", "dinner"] as const;
+export const MIN_MEALS = 2;
+
 export type Verdict = "pass" | "near-miss" | "not-menu";
 
 export type MenuScore = {
   weekdays: string[]; // distinct, Monday-first
   dates: string[]; // distinct YYYY-MM-DD inside the week, ascending
   datesOutsideWeek: number; // distinct valid, cleanly written M/D/YYYY dates outside it
+  meals: string[]; // distinct meal words found, breakfast-lunch-dinner order
   verdict: Verdict;
 };
 
@@ -149,6 +158,8 @@ function garbledDate(iso: string): RegExp {
 export function scoreMenuText(text: string, monday: string): MenuScore {
   const lower = text.toLowerCase();
   const weekdays = WEEKDAYS.filter((d) => new RegExp(`\\b${d}\\b`).test(lower));
+  // Word start only, so "Lunches" or "DINNERS" also count.
+  const meals = MEALS.filter((w) => new RegExp(`\\b${w}`).test(lower));
 
   const sunday = addDays(monday, 6);
   const inWeek = new Set<string>();
@@ -167,12 +178,18 @@ export function scoreMenuText(text: string, monday: string): MenuScore {
   const dates = [...inWeek].sort();
 
   const verdict: Verdict =
-    weekdays.length >= 5 && dates.length >= 3
+    weekdays.length >= 5 && dates.length >= 3 && meals.length >= MIN_MEALS
       ? "pass"
       : weekdays.length >= 3
         ? "near-miss"
         : "not-menu";
-  return { weekdays: [...weekdays], dates, datesOutsideWeek: outside.size, verdict };
+  return {
+    weekdays: [...weekdays],
+    dates,
+    datesOutsideWeek: outside.size,
+    meals: [...meals],
+    verdict,
+  };
 }
 
 // Why a scored image is not a PASS, for the held notification.
@@ -183,6 +200,13 @@ export function failReason(s: MenuScore): string {
     parts.push(
       `only ${s.dates.length} date(s) in this week found (need 3)` +
         (s.datesOutsideWeek ? `; ${s.datesOutsideWeek} other date(s) were outside this week` : ""),
+    );
+  }
+  if (s.meals.length < MIN_MEALS) {
+    parts.push(
+      s.meals.length === 0
+        ? "no meal words found"
+        : `only 1 meal word found (${s.meals[0]}; need ${MIN_MEALS} of ${MEALS.join(", ")})`,
     );
   }
   return parts.join("; ");

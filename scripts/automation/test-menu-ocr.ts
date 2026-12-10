@@ -79,6 +79,7 @@ async function main(): Promise<void> {
           `  weekdays (${s.weekdays.length}): ${s.weekdays.join(", ") || "none"}`,
           `  dates in week of ${monday} (${s.dates.length}): ${s.dates.join(", ") || "none"}` +
             (s.datesOutsideWeek ? `; ${s.datesOutsideWeek} outside the week` : ""),
+          `  meal words (${s.meals.length}): ${s.meals.join(", ") || "none"}`,
           ...(s.verdict === "pass" ? [] : [`  why not PASS: ${failReason(s)}`]),
           ...(showText ? ["  --- OCR text ---", text, "  --- end ---"] : []),
         ].join("\n"),
