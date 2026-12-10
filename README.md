@@ -39,7 +39,8 @@ public Live Calendar, a home page, and the staff and admin tools.
 smcs-dev), the Vercel project, the GitHub repository, and the Yodeck
 account.** Anyone who needs access to any of them (a
 new developer, a contractor, a staff member) asks SMCS IT. They also hold the staff Wi-Fi
-password the TVs use.
+password the TVs use, and have admin access to the SMCS WordPress site (which
+does not embed the bulletin).
 
 ```mermaid
 flowchart LR
@@ -69,7 +70,7 @@ page gets a live update in about a second.** Nobody has to touch the TVs.
 
 | Page | What it is | Who uses it | Sign-in |
 | --- | --- | --- | --- |
-| `/information` | **The Digital Bulletin.** What every TV loads. | TVs (via Yodeck), the SMCS WordPress site (embedded) | Public |
+| `/information` | **The Digital Bulletin.** What every TV loads. | TVs (via Yodeck) | Public |
 | `/dashboard` | Live Calendar: a week view of events, for wall displays and phones | Public | Public |
 | `/` | Home page with a live bulletin preview and bed availability popup | Public | Public |
 | `/manage` | Staff editor: announcements, bed counts, calendar, bulletin pages, custom slides, locations | Staff | `employee` or `admin` |
@@ -247,8 +248,17 @@ Other columns worth knowing:
 The **Preview** button on Manage screens opens the bulletin *without*
 checking in, so previewing from a laptop never makes a dead TV look Online.
 
-> TODO (Nick): List the screens that exist today (name, Screen ID, location,
-> physical spot). The live list is in `/manage/health`; it is not in the repo.
+### Screens that exist today
+
+| Screen | Screen ID | Physical spot |
+| --- | --- | --- |
+| Dining Room | see `/manage/health` | see `/manage/health` |
+| Women's Hygiene | see `/manage/health` | see `/manage/health` |
+| Men's Hygiene | see `/manage/health` | see `/manage/health` |
+| Zeiter Housing Lobby | see `/manage/health` | see `/manage/health` |
+| Family Shelter Cafeteria | see `/manage/health` | see `/manage/health` |
+
+`/manage/health` is always the up-to-date list.
 
 ---
 
@@ -283,8 +293,11 @@ you have the TV's URL.
 - [ ] Secure the HDMI and power cables with ties or clips so they can't be
       pulled loose by accident.
 
-> TODO (Nick): Record the approved TV mount, the player mount or lock box, and
-> who installs them.
+**Player mount:** most locations use the
+[StarTech universal TV accessory mount](https://www.cdw.com/product/startech-universal-tv-accessory-mount-adjustable-behind-tv-or-wall-mount/6344424),
+fixed behind the TV or on the wall. Use the same mount for new screens.
+
+> TODO (Nick): Who installs the mounts.
 
 ### Power
 
@@ -294,7 +307,9 @@ you have the TV's URL.
       when the TV goes to sleep.
 - [ ] In the TV's settings, turn on **power-on after power loss** (sometimes
       called "Power On Mode: Last" or "Auto power on"), if the TV has it.
-      Without it, someone has to switch the TV on after every power cut.
+      **None of the current TVs have this**, so after any power cut someone
+      has to turn each TV on by hand. The Yodeck player boots straight back
+      into the bulletin by itself.
 
 ### Network
 
@@ -320,9 +335,8 @@ The Yodeck account is owned by SMCS IT; ask them for access.
 > TODO (Nick): The exact Yodeck menu steps to add a Web Page item and assign it
 > to a player, and the player model in use.
 >
-> TODO (Nick): Production domain. It is not recorded in the repo; take it from
-> **Copy URL** on `/manage/health`, or ask SMCS IT (they own the Vercel
-> project).
+> TODO (Nick): Production domain (not final yet). Until then, take the URL from
+> **Copy URL** on `/manage/health`.
 
 ### Display settings
 
@@ -340,9 +354,10 @@ The Yodeck account is owned by SMCS IT; ask them for access.
 - [ ] The TV shows the bulletin rotating (each slide stays up for 30 seconds).
 - [ ] Within a few minutes, `/manage/health` shows the screen as **Online**,
       with no red "Can't load content" or "Old code".
-- [ ] Unplug the TV's power for 10 seconds and plug it back in. It should come
-      back to the bulletin without anyone touching it. If it doesn't, see
-      [After a power outage](#after-a-power-outage).
+- [ ] Unplug the power for 10 seconds and plug it back in. Turn the TV back
+      on (unless it has power-on after power loss). The Yodeck player should
+      boot straight back into the bulletin without anyone touching it. If it
+      doesn't, see [After a power outage](#after-a-power-outage).
 
 ---
 
@@ -352,7 +367,9 @@ The Yodeck account is owned by SMCS IT; ask them for access.
 
 Work through this list first. Most problems are found by step 4.
 
-1. **Is the TV on?** Look for a standby light. Press power on the TV or remote.
+1. **Is the TV on? If not, turn the TV back on** with its power button or
+   remote. After any power outage, every TV has to be turned on by hand; none
+   of the current TVs turn on by themselves.
 2. **Is it on the right input?** Press Input/Source and pick the HDMI port the
    player is plugged into.
 3. **Is the Yodeck player there, and does it have power?** Look for its light.
@@ -381,28 +398,30 @@ account.
 | Symptom | Likely cause | First steps (anyone) | Next steps (IT / developer) |
 | --- | --- | --- | --- |
 | **Screen is black / "No signal"** | TV off, wrong input, loose HDMI, player unpowered, or a recent power outage | Steps 1 to 4 above: TV power, input, player light, HDMI at both ends. | If the player has power but there's still no picture, try another HDMI cable or port, then check the player in Yodeck. |
-| **After a power outage**, screen is off or blank | Many TVs stay off after a power cut unless set to power on automatically | Turn the TV on. Check the input. Wait 2 to 3 minutes for the player to boot. | Turn on the TV's power-on-after-power-loss setting. Confirm the screen returns to **Online** on Screen health. |
+| **After a power outage**, screen is off or blank | **None of the current TVs turn back on by themselves** after a power cut. The Yodeck player boots straight back into the bulletin on its own. | **Turn each TV back on by hand.** Then check the input, and wait 2 to 3 minutes. | Confirm every screen returns to **Online** on Screen health. |
 | **Cable or wire disconnected** | Pulled or knocked loose | Re-seat in this order: TV power → player power → HDMI (both ends). | Secure the cables with ties or clips. |
 | **Screen shows a Wi-Fi login page, or no connection** | It's probably on the wrong network, or the staff Wi-Fi password changed | Report it. | Reconnect the TV to the **staff Wi-Fi** using a USB keyboard; get the current password from SMCS IT. Re-check Screen health. |
 | **Yodeck player missing, stolen, or unplugged** | Theft or someone needing the outlet or port | Report it right away, with the location and time. | Replace the player, register it in Yodeck with the **same** URL, and secure it properly (see [Mount and secure](#mount-and-secure)). Remove the lost device from Yodeck. |
 | **Screen shows old content or isn't updating** | Lost network, Supabase unreachable, live-update connection dropped, or the player caching a page | Check Screen health. If **Online** with no warnings, wait 10 minutes: screens re-read everything at least every 10 minutes. | See [Old content, explained](#old-content-explained). If "Old code" persists, reload the page in Yodeck. If "Can't load content", check the production project (SMCSWebsite) in Supabase. |
 | **Screen shows only "Services available at the front desk"** | The bulletin page crashed and is showing its safe fallback card | Nothing. It retries every 30 seconds by itself. | If it stays, open the URL in a browser and check the console; check that the production project (SMCSWebsite) is up. |
 | **A slide is missing on one screen** | Slide hidden ("Hide slide"), in "Recently deleted", or targeted to other locations; or the screen is in the wrong location | Check the slide in `/manage`: is it hidden, and which locations is it on? | Check the screen's location on Screen health. A plain `/information` URL shows only "All locations" items. |
-| **Bed counts not updating** | The email didn't arrive or wasn't trusted, the job is in shadow mode, or a scheduled run failed | Staff can update counts by hand in `/manage` → **Live Bed Availability** → **Update**. | See [Automations](#automations-bed-counts-and-weekly-menu); check SMCSWebsite. |
-| **Weekly menu not updating, or menu slide disappeared** | No menu email, the image failed its checks and was held, shadow mode, or a run failed | Staff can edit the menu slide by hand in `/manage` → **Custom slides**. | See [Automations](#automations-bed-counts-and-weekly-menu); check SMCSWebsite. |
+| **Bed counts not updating** | The email didn't arrive or wasn't trusted, or a scheduled run failed | Staff can update counts by hand in `/manage` → **Live Bed Availability** → **Update**. | See [Automations](#automations-bed-counts-and-weekly-menu); check SMCSWebsite. |
+| **Weekly menu not updating, or menu slide disappeared** | No menu email, the image failed its checks and was held, or a run failed. The menu slide is hidden automatically at midnight (Pacific) on Monday if that week's menu hasn't been published. | Staff can edit the menu slide by hand in `/manage` → **Custom slides**. | See [Automations](#automations-bed-counts-and-weekly-menu); check SMCSWebsite. |
 | **Every screen is stale, and `/manage` won't load data** | The production Supabase project (SMCSWebsite) is paused or down | Report it; this affects every screen at once. | Check SMCSWebsite in the Supabase dashboard. See [Supabase paused or down](#supabase-paused-or-down). |
 | **Staff can't log in to `/manage`** | Wrong password, account not confirmed, or no staff role yet | Check the email for typos; use the address the account was created with. | See [Login problems](#login-problems). |
 
 ### After a power outage
 
 **Comes back on its own:**
-- the bulletin page, its content, and its screen check-ins, once the player and
-  network are up;
+- **the Yodeck player**, which boots straight back into the bulletin;
+- the bulletin page, its content, and its screen check-ins, once the TV is on
+  and the network is up;
 - the website and Supabase, which are cloud-hosted and unaffected by a local
   outage.
 
-**May need a person:**
-- **the TV**, unless it has power-on-after-power-loss turned on;
+**Needs a person:**
+- **every TV.** None of the current TVs turn back on by themselves, so after
+  any outage someone has to turn each one on by hand;
 - the TV's **input**, on some models;
 - **the staff Wi-Fi**, if it didn't come back cleanly. Tell SMCS IT.
 
@@ -410,10 +429,6 @@ account.
 1. Wait about 5 minutes after power returns.
 2. Open `/manage/health`. Any screen not **Online** within 10 to 20 minutes
    needs a visit.
-
-> TODO (Nick): Confirm whether the Yodeck players reboot straight into the
-> playlist after a power cut, and which of the current TVs support
-> power-on-after-power-loss.
 
 ### Old content, explained
 
@@ -460,11 +475,16 @@ also live in SMCSWebsite.
 | Shadow-mode variable | `SHADOW_MODE` | `MENU_SHADOW_MODE` |
 | Stops for the day/week when | That day has a `shadow`, `published`, or `no_email` run | That week has a `shadow`, `published`, or `no_email` run |
 
+**Both automations are live:** `SHADOW_MODE` and `MENU_SHADOW_MODE` are both
+`false` in production, so the jobs publish to the screens. The stale-menu pause
+(`weekly-menu-stale-pause`, section C of `0041`) is also scheduled.
+
 **Shadow mode** means the job records and emails what it *would* publish but
-changes nothing on the screens. It is **on** unless the repo variable is set to
-exactly `false` (GitHub → Settings → Secrets and variables → Actions →
-Variables). Changing repo variables and secrets needs admin access to the
-repository, which SMCS IT owns.
+changes nothing on the screens. To turn it back on for a job, set its repo
+variable to anything other than exactly `false`, or delete it (GitHub →
+Settings → Secrets and variables → Actions → Variables). Changing repo
+variables and secrets needs admin access to the repository, which SMCS IT
+owns.
 
 **Run statuses** in `automation_runs`:
 
@@ -472,7 +492,7 @@ repository, which SMCS IT owns.
 | --- | --- |
 | `published` | Done; the screens were updated |
 | `shadow` | Would have published, but shadow mode is on |
-| `held` | Email found but not trusted, or it didn't pass the checks. Someone on `NOTIFY_EMAILS` was emailed. |
+| `held` | Email found but not trusted, or it didn't pass the checks. SMCS IT was emailed (`NOTIFY_EMAILS`). |
 | `no_email` | No suitable email arrived in time |
 | `error` | The run failed; later ticks retry |
 
@@ -512,10 +532,10 @@ dates in that week, and 2 of breakfast / lunch / dinner.
    - **Missing secrets:** the job fails early and names the missing variable.
      The names are listed at the top of each workflow file.
 
-> TODO (Nick): Whether `SHADOW_MODE` and `MENU_SHADOW_MODE` are `false` in
-> production yet; whether the stale-menu pause (`weekly-menu-stale-pause`, see
-> section C of `0041`) has been scheduled; when the GitHub dispatch token
-> expires; and who receives `NOTIFY_EMAILS`.
+SMCS IT receives the `NOTIFY_EMAILS` alerts for both jobs.
+
+> TODO (Nick): When the GitHub dispatch token (`github_dispatch_token`)
+> expires.
 
 ### Supabase paused or down
 
@@ -531,8 +551,9 @@ dates in that week, and 2 of breakfast / lunch / dinner.
 
 SMCS IT owns SMCSWebsite; ask them to restore it or check its status.
 
-> TODO (Nick): Whether any uptime monitor besides the keep-alive workflow
-> exists.
+**There is no uptime monitor.** The keep-alive workflow only stops the
+Supabase project from pausing; it doesn't alert anyone if the site or the
+screens go down. Outages are noticed by people, or on `/manage/health`.
 
 ### Login problems
 
@@ -561,16 +582,13 @@ Escalate right away when:
 Otherwise, escalate after the [Before you call for help](#before-you-call-for-help)
 checklist doesn't fix it.
 
-**Contact SMCS IT** for anything involving:
+**For anything, email or talk to SMCS IT.** That includes:
 
 - the website, Supabase, Vercel, the GitHub repository, or Yodeck (SMCS IT
   owns the Supabase project, the Vercel project, the repository, and the
   Yodeck account);
 - access to any of those;
 - the staff Wi-Fi password.
-
-> TODO (Nick): How to reach SMCS IT (and a backup), plus a contact for
-> facilities (mounting, power, cabling).
 
 ---
 
@@ -621,7 +639,8 @@ code. The essentials:
 - **The 1920×1080 canvas** (`src/lib/bulletinCanvas.ts`): every bulletin slide
   is laid out at a fixed size and scaled to fit its box. Size things against
   the canvas, never the viewport: use container queries and `cqw`/`cqh`, not
-  `sm:`/`lg:` or `vw`/`vh`. The bulletin is also embedded in an iframe.
+  `sm:`/`lg:` or `vw`/`vh`. The home page also shows the bulletin in an iframe
+  (`src/components/BulletinPreviewCard.tsx`).
 - **The database owns the clock.** Check-in times, announcement expiry, and
   bed "as of" times use Postgres `now()`, never a TV's or laptop's clock.
   Calendars deliberately use UTC as a fixed wall clock.
@@ -690,8 +709,9 @@ The website and the database deploy **separately**.
 - Day-to-day work happens on `dev`. `git release` is a local git alias that
   fast-forwards `main` from `dev` and pushes `main` to the configured remotes.
 
-> TODO (Nick): Which branch Vercel deploys production from, and the production
-> domain.
+- Vercel deploys production from the **`main`** branch.
+
+> TODO (Nick): Production domain (not final yet).
 
 ### Database (Supabase migrations)
 
@@ -731,10 +751,10 @@ Notes:
 - **"My Schedule" is turned off** (`SHOW_MY_SCHEDULE = false`). Client
   self-registration, and a way for staff to assign personal sign-ups, are not
   built; sign-up only accepts staff emails.
-- **Stale-menu pause is not scheduled.** Until it is, an old menu stays on
-  screen if a new one doesn't arrive. Go-live steps are in section C of `0041`.
-- **Shadow mode** must be switched off deliberately per automation (see
-  [Automations](#automations-bed-counts-and-weekly-menu)).
+- **No uptime monitor.** The keep-alive workflow only prevents the Supabase
+  pause; nothing alerts anyone if the site goes down.
+- **Current TVs don't power back on by themselves** after an outage; each one
+  has to be turned on by hand.
 - **Screen IDs can't be renamed**; delete and re-add instead.
 - **Check-ins aren't authenticated.** Anyone who knows a screen ID could mark it
   alive. This is accepted: it can only change two timestamps.
@@ -746,6 +766,3 @@ Notes:
   `src/components/BedAvailabilitySlide.tsx`. Resize the panel and you must
   update that constant, or slides slide under it.
 - Some code comments still say "Phase 1/2/3"; trust the current code over them.
-
-> TODO (Nick): Which WordPress page embeds `/information`, and who has admin
-> access to it.
