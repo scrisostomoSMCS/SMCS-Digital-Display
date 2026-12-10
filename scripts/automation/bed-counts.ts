@@ -474,15 +474,48 @@ async function main(): Promise<void> {
     // never hides the original error.
     const message = err instanceof Error ? err.message : String(err);
     log(`run: error (${message})`);
+
+    // Once-a-day email: Supabase dispatches this job every 15 minutes, so a
+    // persistent failure would otherwise email on every run. Every error is
+    // still recorded. Checked before recording this one; if the check itself
+    // fails, notify anyway.
+    let notifiedToday = false;
+    if (ctx.db) {
+      try {
+        const { data, error } = await ctx.db
+          .from("automation_runs")
+          .select("id")
+          .eq("job", JOB)
+          .eq("status", "error")
+          .eq("report_date", ctx.today)
+          .limit(1);
+        if (error) throw new Error(error.message);
+        notifiedToday = (data ?? []).length > 0;
+      } catch (e) {
+        log(`could not check earlier errors: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+
     try {
       await recordRun(ctx, { status: "error", report_date: ctx.today, errors: { message } });
     } catch (e) {
       log(`could not record error run: ${e instanceof Error ? e.message : String(e)}`);
     }
-    try {
-      await notify(ctx, "error", ["The bed-count automation failed.", "", `Error: ${message}`]);
-    } catch (e) {
-      log(`could not send error notification: ${e instanceof Error ? e.message : String(e)}`);
+
+    if (notifiedToday) {
+      log("error notification skipped (already sent today)");
+    } else {
+      try {
+        await notify(ctx, "error", [
+          "The bed-count automation failed.",
+          "",
+          `Error: ${message}`,
+          "",
+          "Further errors today are recorded but not emailed.",
+        ]);
+      } catch (e) {
+        log(`could not send error notification: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
     process.exitCode = 1;
   }
