@@ -14,6 +14,7 @@ import {
   MegaphoneIcon,
   MonitorIcon,
   PlusIcon,
+  QuestionIcon,
   SlideshowIcon,
   TrashIcon,
   type Icon as PhosphorIcon,
@@ -444,6 +445,7 @@ function RenamableLink({
 const PAGE_ITEMS: Record<string, string> = {
   "/manage/health": "screen-health",
   "/manage/logs": "logs",
+  "/manage/help": "help",
 };
 
 // /manage's server-rendered section anchors. Arriving at one from another
@@ -1168,6 +1170,19 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
               />
             </div>
           )}
+          {/* Pinned to the bottom of the strip, like the full sidebar's
+              footer. For every staff member who sees this sidebar. */}
+          <div className="mt-auto flex w-full justify-center border-t border-sidebar-line pt-3">
+            <Link
+              href="/manage/help"
+              aria-label="Help & Guides"
+              aria-current={active === "help" ? "page" : undefined}
+              className={stripButtonClass(active === "help")}
+            >
+              <QuestionIcon size={22} aria-hidden="true" />
+              <StripTip label="Help & Guides" />
+            </Link>
+          </div>
         </div>
 
         {/* Clips the full sidebar to the column while the width animates, so
@@ -1506,6 +1521,18 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
                   />
                 </div>
               )}
+            </div>
+
+            {/* Help & Guides: below the scrolling list, so it stays at the
+                bottom of the sidebar however long the lists get. For every
+                staff member who sees this sidebar. */}
+            <div className="shrink-0 border-t border-sidebar-line px-3 py-3">
+              <TopRow
+                icon={QuestionIcon}
+                label="Help & Guides"
+                href="/manage/help"
+                active={active === "help"}
+              />
             </div>
           </nav>
         </div>
