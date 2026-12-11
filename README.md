@@ -1,6 +1,6 @@
 # SMCS Digital Bulletin and Website
 
-![SMCS Digital Bulletin](docs/dbss.png)
+![SMCS Digital Bulletin](docs/digitalbulletin.png)
 
 **What this is, in one paragraph.** This is the website and wall-screen system
 for **Saint Mary's Community Services (SMCS)**. Its main job is the **Digital
