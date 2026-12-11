@@ -405,6 +405,8 @@ account.
 | **A slide is missing on one screen** | Slide hidden ("Hide slide"), in "Recently deleted", or targeted to other locations; or the screen is in the wrong location | Check the slide in `/manage`: is it hidden, and which locations is it on? | Check the screen's location on Screen health. A plain `/information` URL shows only "All locations" items. |
 | **Bed counts not updating** | The email didn't arrive or wasn't trusted, or a scheduled run failed | Staff can update counts by hand in `/manage` → **Live Bed Availability** → **Update**. | See [Automations](#automations-bed-counts-and-weekly-menu); check SMCSWebsite. |
 | **Weekly menu not updating, or menu slide disappeared** | No menu email, the image failed its checks and was held, or a run failed. The menu slide is hidden automatically at midnight (Pacific) on Monday if that week's menu hasn't been published. | Staff can edit the menu slide by hand in `/manage` → **Custom slides**. | See [Automations](#automations-bed-counts-and-weekly-menu); check SMCSWebsite. |
+| **Bed counts or menu stopped updating for days** | A credential expired or was revoked (the Entra client secret or the GitHub dispatch token), or runs keep failing | Staff can update counts and the menu slide by hand in `/manage`. Report it to SMCS IT. | Look for alert emails to `NOTIFY_EMAILS`. **No alerts at all** points to the Entra secret, since alerts use it too. Check the run history in the GitHub Actions tab and the error rows in `automation_runs`. Check whether the Entra client secret has expired or the GitHub token lost access. See [Integrations](#integrations). |
+| **Spanish text missing or wrong** | Auto-translation failed on save (staff saw a warning) or gave a poor translation | Fix it in `/manage` with **Edit Spanish manually**, then save. | If it keeps failing, the Azure key (`AZURE_TRANSLATOR_KEY` in Vercel) may be invalid. Contact SMCS IT. See [Integrations](#integrations). |
 | **Every screen is stale, and `/manage` won't load data** | The production Supabase project (SMCSWebsite) is paused or down | Report it; this affects every screen at once. | Check SMCSWebsite in the Supabase dashboard. See [Supabase paused or down](#supabase-paused-or-down). |
 | **Staff can't log in to `/manage`** | Wrong password, account not confirmed, or no staff role yet | Check the email for typos; use the address the account was created with. | See [Login problems](#login-problems). |
 
@@ -624,6 +626,10 @@ code. The essentials:
 - **Stack:** Next.js 15 App Router, React 19, strict TypeScript, Tailwind CSS 4,
   Supabase. UI libraries: FullCalendar, Framer Motion, Lucide; i18n via
   `next-intl` (`messages/en.json`, `messages/es.json`).
+  - Email automations: a Microsoft Entra ID app reads and sends mail through
+    Microsoft Graph, run by GitHub Actions (see [Integrations](#integrations)).
+  - Auto-translation: Microsoft Azure Translator, English → Spanish on save,
+    server-side only (see [Integrations](#integrations)).
 - **Supabase is the single source of truth.**
   - Queries live in `src/lib/`, not in pages.
   - The browser client is `src/lib/supabase.ts`; the server client is
@@ -682,6 +688,189 @@ docs/                    Screenshots, Supabase email template
   and lay it out against the canvas.
 - **A new screen or location:** no code is needed; see
   [section 3](#3-add-a-new-screen-software-side).
+
+### Integrations
+
+Two outside Microsoft services are connected to the bulletin. Both belong to
+SMCS's Microsoft accounts, managed by SMCS IT.
+
+#### Email automations (Microsoft Entra ID + Microsoft Graph)
+
+**What it does.** Two recurring emails update the bulletin automatically:
+
+- **Bed counts, daily:** the SMCS bed-count email.
+- **Weekly menu, on Mondays:** the menu image.
+
+Nobody has to retype them. For day-to-day debugging, see
+[Automations](#automations-bed-counts-and-weekly-menu) in Troubleshooting.
+
+**How it gets access to the mailbox.**
+
+- SMCS IT created an *app registration* in **Microsoft Entra ID**, Microsoft's
+  sign-in and identity system.
+- The app uses **app-only access**: a client ID and client secret, with no
+  person signing in. With them it gets a token for **Microsoft Graph**, the
+  API for Microsoft 365 mail (`scripts/automation/graph.ts`).
+- Its permissions are **Mail.Read** and **Mail.Send**, limited to the
+  `digitalbulletin@` shared mailbox. Every other mailbox is blocked. That
+  limit is set by SMCS IT on the Microsoft side, not in this code.
+- The mailbox is on the allstaff list, which is how
+  the emails reach it.
+
+**The flow:**
+
+1. **Supabase starts the job.** pg_cron on the production project
+   (**SMCSWebsite**) uses pg_net to call GitHub's `workflow_dispatch` API on
+   a schedule. The GitHub token it sends is stored in Supabase Vault as
+   `github_dispatch_token`. Supabase does the scheduling because GitHub's own
+   scheduler ran hours late (13+ hours, per `0040`).
+   - Bed counts: every 15 minutes, about 8:00 AM to 12:45 PM Pacific in
+     winter (9:00 AM to 1:45 PM in summer). GitHub's own cron still runs 3
+     times a day as a backup; duplicate runs are harmless.
+   - Weekly menu: every 30 minutes, Monday and Tuesday, 9 AM to 2 PM
+     Pacific. It has no GitHub backup schedule.
+   - Each job stops being started once that day (bed counts) or week (menu)
+     is settled.
+2. **GitHub Actions runs the job** in `scripts/automation/`
+   (`bed-counts.ts` or `weekly-menu.ts`), using the code on the `main`
+   branch.
+3. **The job reads the mailbox** through Graph.
+4. **It checks the email:**
+   - **Sender (both jobs):** any internal SMCS sender, not specific people.
+     The sender's domain must be one listed in `BED_SENDER_DOMAINS` (SMCS's
+     own email domain), and
+     the email's headers must show it was sent from inside SMCS's Microsoft
+     365. The first email from a new sender is still used, but the result
+     email asks someone to check it.
+   - **Bed counts:** the job reads the plain text of the email.
+     - For Men's Lodge, Women's Lodge, and the two TAY rows, bottom and top
+       bunks are added together.
+     - Recuperative Care, Family Lodge, Zeiter and Pathways are single
+       numbers and are used as they are.
+     - Every number must be present and between 0 and 500, and the email
+       must be dated today.
+   - **Weekly menu:** the image (PNG, JPEG or WebP, up to 10 MB, at least
+     300 px on its short side) is read with **OCR** (Tesseract, run locally
+     inside the job; nothing is sent to an outside service). To pass it
+     needs:
+     - at least 5 weekday names;
+     - at least 3 of this week's dates;
+     - at least 2 of the words BREAKFAST / LUNCH / DINNER.
+   - **Menu slide timing:** at 12:00 AM Monday (Pacific), the menu slide hides
+     itself until the new menu arrives. That's the `weekly-menu-stale-pause`
+     schedule, `0041` section C. Last week's menu is never shown as this
+     week's.
+5. **It writes to Supabase** (SMCSWebsite) through a database function that
+   sets an actor label. The Logs screen (`/manage/logs`) shows the change with
+   an **Automated** tag, as "Bed count automation" or "Weekly menu
+   automation". Every run is also recorded in `automation_runs`.
+6. **It emails the result** through Graph, from the shared mailbox, to
+   `NOTIFY_EMAILS` (SMCS IT). This covers published, would-publish (shadow),
+   held, no-email and error results. Error emails go out at most once a day
+   per job.
+
+**Fail closed.** Nothing reaches the screens unless it passes every check.
+
+- **Held:** an email from an untrusted sender, or a menu image that comes
+  close but fails the OCR check. It is recorded as `held` and IT gets an alert
+  email; for the menu, the alert includes the image.
+- **Ignored:** emails that aren't recognizable as bed counts or a menu at all
+  get no row and no alert.
+- **No usable email:** if nothing usable arrives, a "no email" alert goes out
+  after 12 PM for bed counts and after 2 PM Tuesday for the menu. The screens
+  keep the last bed counts, and the menu slide stays hidden.
+
+**Shadow mode.** `SHADOW_MODE` (bed counts) and `MENU_SHADOW_MODE` (menu) are
+GitHub repository *variables*.
+
+- When a variable is anything other than exactly `false`, or isn't set, its
+  job records and emails what it *would* publish, and publishes nothing.
+- **Both are `false` in production**, so both jobs publish.
+
+**Where it runs and where the secrets live.**
+
+- **Repository:** the workflows run from the **`nickaustinn/SMCS-Website`**
+  GitHub repository, on its `main` branch.
+- **Repository lock:** each workflow has an
+  `if: github.repository == 'nickaustinn/SMCS-Website'` guard, so it is
+  skipped in any other copy of the repo. `0040` and `0041` dispatch to that
+  repo too (`c_repo`).
+- **Moving the jobs to another repository:** update the guards and `c_repo`
+  together, and re-create the secrets and variables in the new repository.
+- **Job secrets:** stored as GitHub Actions secrets in that repository
+  (Settings → Secrets and variables → Actions):
+  - Graph app: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`
+  - Mailbox: `GRAPH_MAILBOX`
+  - Production project: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+  - `BED_SENDER_DOMAINS`, `NOTIFY_EMAILS`
+- **Shadow switches:** `SHADOW_MODE` and `MENU_SHADOW_MODE` are repository
+  variables in the same place.
+- **Dispatch token:** `github_dispatch_token` is not in GitHub. It lives in
+  Supabase Vault on SMCSWebsite.
+
+**Expiring credentials.**
+
+- **Entra client secret (`AZURE_CLIENT_SECRET`):** it expires two years after
+  SMCS IT created it. It was created around December 2026, so it expires
+  around December 2028. When it expires, **both automations stop.**
+  - **Alerts stop too.** The alert emails use the same app, so they can't be
+    sent either. The only signs are failed runs in the GitHub Actions tab and
+    `error` rows in `automation_runs` (the error mentions the Graph token
+    request).
+  - **To renew:** SMCS IT creates a new client secret on the app registration
+    in Entra ID. Then someone with admin access updates the
+    `AZURE_CLIENT_SECRET` GitHub secret in the repository the workflows run
+    from.
+
+  > TODO (Nick): Confirm the exact Entra client secret expiry date with SMCS
+  > IT.
+- **GitHub dispatch token (`github_dispatch_token`):** set to never expire. If
+  it is revoked or its permissions change, Supabase can no longer start the
+  jobs. See [Automations](#automations-bed-counts-and-weekly-menu).
+
+#### Auto-translation (Azure Translator)
+
+**What staff see.**
+
+- Staff type English in `/manage` and save. The server translates it to
+  Spanish with **Microsoft Azure Translator**. This covers the built-in
+  bulletin pages, custom slides, and lost & found items.
+- A field is sent for translation only when its English changed since the
+  last save, or when its Spanish is empty (so a past failure fixes itself on
+  the next save). Lost & found items are translated when they are added.
+- In the bulletin page and custom slide editors, a collapsed **Edit Spanish
+  manually** field lets staff correct the translation.
+- **Translation never blocks a save.** If it fails, the save still goes
+  through, the Spanish stays as it was submitted, and staff see a warning.
+  The translator never throws an error into the save.
+
+**How it's wired.**
+
+- **Server-side only:** `src/lib/translate.server.ts` and
+  `src/lib/translateAzure.server.ts`, called from the save routes in
+  `src/app/api/`.
+- **The key:** a Vercel environment variable, **`AZURE_TRANSLATOR_KEY`**. It
+  is never sent to the browser.
+- **Global resource:** leave `AZURE_TRANSLATOR_REGION` unset.
+  `AZURE_TRANSLATOR_ENDPOINT` is optional and defaults to Azure's global
+  endpoint.
+- **Provider:** `TRANSLATION_PROVIDER` defaults to `azure`.
+- **Batching:** each save sends one batched request with an 8-second timeout.
+  If Azure is down, every field in that save keeps its submitted Spanish, and
+  each failed field is listed in the warning.
+
+**Billing.** It runs on SMCS's Azure subscription, on the Translator **free
+tier**.
+
+- **Limit:** the free tier includes 2 million characters of translation per
+  month at no cost. If that runs out, the free tier doesn't charge more;
+  translation just fails until the next month.
+- **What counts:** characters are counted on the English text sent for
+  translation, and text is re-sent only when the English changes.
+- **Not a risk:** only the digital bulletin uses auto-translation, and it
+  will never come close to 2 million characters a month. If translation ever
+  does fail, saves still work, staff see a warning, and they can enter the
+  Spanish manually.
 
 ---
 
