@@ -92,7 +92,6 @@ Database deployment is separate from the web deployment. Apply `supabase/migrati
 - The Live Calendar info bar (`INFO_BAR_ITEMS` in `dashboardConfig.ts`) and the header contact details (`siteConfig.ts`) hold the real SMCS values but are code-edited, not staff-editable, and the phone/email are duplicated across both files.
 - `informationContent.ts` identifies its built-in copy as sample/fallback content, although staff can override it through Supabase.
 - Client self-registration and a staff/admin assignment path for personal `signups` are not implemented. The current database trigger allows only the configured staff email domain to create users.
-- Some inline comments still use "Phase 1/2/3" labels. Trust the current code over them.
 
 ## Contribution Guidelines
 

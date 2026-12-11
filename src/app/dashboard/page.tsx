@@ -18,7 +18,7 @@ const poppins = Poppins({
 });
 
 /*
-  Phase 2 Live Calendar: a public, view-only, full-screen display for
+  Live Calendar: a public, view-only, full-screen display for
   wall-mounted TVs that also reflows to phone width (future QR-code target).
   Lives outside the (site) route group so it renders without site chrome.
 

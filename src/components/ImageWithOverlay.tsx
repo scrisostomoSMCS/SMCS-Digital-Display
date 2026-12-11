@@ -5,7 +5,7 @@ import Image from "next/image";
 
   - When `src` is provided it renders a real next/image (fills the frame).
   - When `src` is omitted it renders a neutral gray placeholder block so the
-    layout can be reviewed before real images exist (Phase 1).
+    layout can be reviewed before real images exist.
   - When `children` are provided they sit on top of a dark scrim so white
     text stays legible over any image.
 */

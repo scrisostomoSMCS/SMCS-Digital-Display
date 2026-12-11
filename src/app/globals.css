@@ -115,7 +115,7 @@ select:disabled,
 }
 
 /* ===========================================================================
-   Employee editor (Phase 3B), on-brand FullCalendar theming (palette only).
+   Employee editor, on-brand FullCalendar theming (palette only).
    Separate from the view-only dashboard's .tv-calendar styles.
    ======================================================================== */
 .manage-calendar {
@@ -207,7 +207,7 @@ select:disabled,
 }
 
 /* ===========================================================================
-   Live Calendar (Phase 2)
+   Live Calendar
    ======================================================================== */
 
 /*
