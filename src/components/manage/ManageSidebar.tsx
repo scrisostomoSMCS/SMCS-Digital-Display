@@ -475,7 +475,7 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
   const pathname = usePathname();
   const router = useRouter();
   const onManage = pathname === "/manage";
-  const pageItem = PAGE_ITEMS[pathname] ?? null;
+  const pageItem = PAGE_ITEMS[pathname] ?? (pathname.startsWith("/manage/help/") ? "help" : null);
   // On the Logs screen everything is being seen as it arrives.
   const unreadCount = useAuditUnread(isAdmin);
   const unreadLogs = pageItem === "logs" ? 0 : unreadCount;
