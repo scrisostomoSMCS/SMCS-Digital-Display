@@ -46,6 +46,7 @@ export const NOUN: Record<string, string> = {
   lost_found_items: "Item",
   announcements: "Announcement",
   bed_availability: "Bed count",
+  profiles: "User",
 };
 
 type Rule = [RegExp, (noun: string) => ActionPill];
@@ -55,6 +56,9 @@ const RULES: Rule[] = [
   // Bed counts: the teal one is only for labeled automations.
   [/^Bed count updated automatically/, () => ({ label: "Bed count (auto)", tone: "teal" })],
   [/^Bed count updated/, () => ({ label: "Bed count updated", tone: "gray" })],
+
+  // User roles (0043).
+  [/^Changed role of/, () => ({ label: "Role changed", tone: "amber" })],
 
   // Announcements.
   [/^Pushed announcement/, () => ({ label: "Announcement pushed", tone: "blue" })],

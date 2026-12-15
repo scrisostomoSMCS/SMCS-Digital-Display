@@ -89,6 +89,7 @@
     "haveAccount": "Already have an account?",
     "signIn": "Sign in",
     "errorDomain": "Sign up is only available for SMCS staff email addresses (@{domain}).",
+    "errorPlus": "Please use your staff email address without a \"+\" tag (name@{domain}).",
     "errorPassword": "Please use a password of at least 6 characters.",
     "success": "Account created. We've sent a confirmation link to <strong>{email}</strong>. Click it to activate your account, then sign in.",
     "goToSignIn": "Go to sign in"

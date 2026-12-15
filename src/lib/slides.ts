@@ -467,6 +467,12 @@ export async function translateSlide(
 
 /* --- images (Supabase Storage: bucket "slide-images") -------------------- */
 
+// What the slide-images bucket accepts (allowed_mime_types and file_size_limit,
+// migration 0043). Checked here too so staff get a clear message instead of a
+// failed upload.
+export const SLIDE_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+export const SLIDE_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
 // Upload an image and return its storage path (stored on the slide).
 export async function uploadSlideImage(file: File): Promise<string | null> {
   const ext = file.name.split(".").pop() || "png";

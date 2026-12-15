@@ -7,6 +7,8 @@ import {
   type SlideInput,
   uploadSlideImage,
   slideImageUrl,
+  SLIDE_IMAGE_MAX_BYTES,
+  SLIDE_IMAGE_TYPES,
   SLIDE_TEMPLATES,
   type Slide,
   type SlideTemplate,
@@ -283,6 +285,14 @@ export default function SlideEditor({
   async function onPickImage(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!SLIDE_IMAGE_TYPES.includes(file.type)) {
+      setError("Please choose a PNG, JPEG, or WebP image.");
+      return;
+    }
+    if (file.size > SLIDE_IMAGE_MAX_BYTES) {
+      setError("That image is over 10 MB. Please choose a smaller one.");
+      return;
+    }
     setUploading(true);
     setError(null);
     const path = await uploadSlideImage(file);
@@ -928,7 +938,7 @@ export default function SlideEditor({
                 {uploading ? "Uploading…" : currentImg ? "Replace image" : "Upload image"}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept={SLIDE_IMAGE_TYPES.join(",")}
                   className="hidden"
                   onChange={onPickImage}
                 />

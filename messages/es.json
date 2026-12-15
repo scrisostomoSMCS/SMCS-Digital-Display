@@ -90,6 +90,7 @@
     "haveAccount": "¿Ya tienes una cuenta?",
     "signIn": "Iniciar sesión",
     "errorDomain": "El registro solo está disponible para los correos del personal de SMCS (@{domain}).",
+    "errorPlus": "Usa tu correo del personal sin una etiqueta \"+\" (nombre@{domain}).",
     "errorPassword": "Usa una contraseña de al menos 6 caracteres.",
     "success": "Cuenta creada. Enviamos un enlace de confirmación a <strong>{email}</strong>. Haz clic en él para activar tu cuenta y luego inicia sesión.",
     "goToSignIn": "Ir a iniciar sesión"

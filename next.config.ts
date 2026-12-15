@@ -10,6 +10,20 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_BUILD_VERSION: process.env.VERCEL_GIT_COMMIT_SHA || "dev",
   },
+
+  // Signed-in and sign-in pages may only be framed by this site, so another
+  // site can't load them in a hidden frame and trick staff into clicking
+  // (clickjacking). Deliberately NOT on the public read-only pages (/, /dashboard,
+  // /information): the wall TVs' Yodeck players may show those inside a frame.
+  // "/x/:path*" also matches "/x" itself.
+  async headers() {
+    const noForeignFraming = [
+      { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+    ];
+    return ["/manage/:path*", "/admin/:path*", "/schedule/:path*", "/login", "/signup"].map(
+      (source) => ({ source, headers: noForeignFraming }),
+    );
+  },
 };
 
 // Wires next-intl's request config (locale + messages) into the app.

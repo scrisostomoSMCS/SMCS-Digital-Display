@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { supabase } from "@/lib/supabase";
-import { STAFF_EMAIL_DOMAIN, isStaffEmail } from "@/lib/staffSignup";
+import { STAFF_EMAIL_DOMAIN, hasPlusTag, isStaffEmail } from "@/lib/staffSignup";
 
 /*
   Staff sign-up: create an account with an @smcares.org email + password. The
@@ -30,6 +30,10 @@ export default function SignUpForm() {
 
     if (!isStaffEmail(email)) {
       setError(t("errorDomain", { domain: STAFF_EMAIL_DOMAIN }));
+      return;
+    }
+    if (hasPlusTag(email)) {
+      setError(t("errorPlus", { domain: STAFF_EMAIL_DOMAIN }));
       return;
     }
     if (password.length < 6) {

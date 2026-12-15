@@ -29,7 +29,8 @@ export type AuditLog = {
   changedFields: string[];
 };
 
-// Must match the categories audit_describe writes in 0034.
+// Must match the categories audit_describe writes in 0034, plus "Users" from
+// audit_log_role_change in 0043.
 export const AUDIT_CATEGORIES = [
   "Custom slides",
   "Bulletin pages",
@@ -40,6 +41,7 @@ export const AUDIT_CATEGORIES = [
   "Calendar",
   "Screens",
   "Manage page",
+  "Users",
 ] as const;
 
 export const AUDIT_PAGE_SIZE = 50;
