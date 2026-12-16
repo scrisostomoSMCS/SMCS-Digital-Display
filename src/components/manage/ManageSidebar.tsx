@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowCounterClockwiseIcon,
   BedIcon,
   CalendarDotsIcon,
   CaretLeftIcon,
@@ -30,6 +31,14 @@ import {
   type Slide,
 } from "@/lib/slides";
 import { DEFAULT_SLIDE_BACKGROUND } from "@/lib/slideBackgrounds";
+import {
+  fetchDeletedEvents,
+  restoreEvent,
+  deleteEvent,
+  EVENTS_CHANGED_EVENT,
+  type ManageEvent,
+} from "@/lib/manageEvents";
+import { repeatsLabel } from "@/lib/recurrence";
 import {
   fetchHiddenBuiltins,
   setHiddenBuiltins,
@@ -58,6 +67,7 @@ import {
   saveSidebarCollapsed,
 } from "@/lib/manageSidebar";
 import SlideMenu from "./SlideMenu";
+import RestoreAllDialog from "./RestoreAllDialog";
 import { usePausedPages } from "./usePausedPages";
 
 /*
@@ -75,6 +85,11 @@ import { usePausedPages } from "./usePausedPages";
   type: each numbered page gets its own three-dot Delete (permanent, no
   restore, matching "Remove this page" inside the editor), but at least one
   page must always remain, so the last one has no Delete option.
+
+  Recently deleted also lists deleted calendar events (a whole series for a
+  repeating one), each with Restore. Permanent Delete there is admin-only
+  (RLS, migration 0044), and so is "Restore all", which brings back every
+  deleted slide and event, optionally only one person's or only since a time.
 
   Double-clicking any slide name renames it. The name is stored in
   display_settings.sidebar_names and labels the sidebar and the matching panel
@@ -165,6 +180,26 @@ function HiddenTag() {
     </span>
   );
 }
+
+// Tells a deleted event apart from a deleted slide in Recently deleted.
+function KindTag({ label }: { label: string }) {
+  return (
+    <span className="mr-1.5 shrink-0 rounded border border-current px-1.5 text-xs leading-tight font-medium uppercase tracking-wide text-sidebar-text-dim">
+      {label}
+    </span>
+  );
+}
+
+// A deleted event's tooltip: its date (UTC wall clock, like every calendar
+// time) or, for a series, its repeat days.
+const eventDateFmt = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+const deletedEventDetail = (e: ManageEvent) =>
+  e.recurrence ? repeatsLabel(e.recurrence) : eventDateFmt.format(Date.parse(e.start));
 
 // The small count on a group row (hidden or deleted slides). Teal is the
 // sidebar's one accent, and this is one of the few places it appears.
@@ -482,6 +517,8 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
   const logsLabel = unreadLogs > 0 ? `Logs (${badgeLabel(unreadLogs)} new)` : "Logs";
   const [slides, setSlides] = useState<Slide[]>([]);
   const [deleted, setDeleted] = useState<Slide[]>([]);
+  const [deletedEvents, setDeletedEvents] = useState<ManageEvent[]>([]);
+  const [restoreAllOpen, setRestoreAllOpen] = useState(false);
   const [hidden, setHidden] = useState<BuiltinKey[]>([]);
   // Built-in pages hidden with "Hide slide": still listed, faded.
   const paused = usePausedPages("sidebar");
@@ -541,12 +578,15 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
       setNames(await fetchSidebarNames());
     };
     const loadInfoContent = async () => setInfoContent(await fetchInfoContent());
+    const loadDeletedEvents = async () => setDeletedEvents(await fetchDeletedEvents());
     loadSlides();
     loadHidden();
     loadInfoContent();
+    loadDeletedEvents();
     const channel = supabase
       .channel("sidebar-slides")
       .on("postgres_changes", { event: "*", schema: "public", table: "slides" }, loadSlides)
+      .on("postgres_changes", { event: "*", schema: "public", table: "events" }, loadDeletedEvents)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "display_settings" },
@@ -558,11 +598,14 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
         loadInfoContent,
       )
       .subscribe();
-    // This tab's own slide writes reload directly rather than relying on realtime.
+    // This tab's own slide and event writes reload directly rather than
+    // relying on realtime.
     window.addEventListener(SLIDES_CHANGED_EVENT, loadSlides);
+    window.addEventListener(EVENTS_CHANGED_EVENT, loadDeletedEvents);
     return () => {
       supabase.removeChannel(channel);
       window.removeEventListener(SLIDES_CHANGED_EVENT, loadSlides);
+      window.removeEventListener(EVENTS_CHANGED_EVENT, loadDeletedEvents);
     };
   }, []);
 
@@ -913,6 +956,7 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
     if (error) window.alert(`Couldn't restore the slide: ${error}`);
   }
 
+  // Admins only: the button is only shown to them, and RLS refuses anyone else.
   async function deleteForever(slide: Slide) {
     if (
       !window.confirm(
@@ -924,7 +968,34 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
     if (error) window.alert(`Couldn't delete the slide: ${error}`);
   }
 
-  const hasRecoverable = hiddenBuiltins.length > 0 || deleted.length > 0;
+  async function restoreDeletedEvent(event: ManageEvent) {
+    const error = await restoreEvent(event.id);
+    if (error) window.alert(`Couldn't restore the event: ${error}`);
+  }
+
+  // Admins only, like deleteForever.
+  async function deleteEventForever(event: ManageEvent) {
+    if (
+      !window.confirm(
+        `Permanently delete the event “${event.name}”${event.recurrence ? " and every date in its series" : ""}? This cannot be undone.`,
+      )
+    )
+      return;
+    const error = await deleteEvent(event.id);
+    if (error) window.alert(`Couldn't delete the event: ${error}`);
+  }
+
+  const hasRecoverable =
+    hiddenBuiltins.length > 0 || deleted.length > 0 || deletedEvents.length > 0;
+  // Everyone who deleted a slide or event still in Recently deleted, for the
+  // Restore all "Deleted by" filter.
+  const deleterIds = [
+    ...new Set(
+      [...deleted.map((s) => s.deletedBy), ...deletedEvents.map((e) => e.deletedBy)].filter(
+        (id): id is string => !!id,
+      ),
+    ),
+  ];
 
   // Highlight a group row when the reader is inside that group.
   const dspActive =
@@ -959,7 +1030,7 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
       (b) => b.key !== "services" && b.nameKey && paused.includes(b.nameKey),
     ).length;
   const customHiddenCount = slides.filter((s) => s.paused).length;
-  const deletedCount = hiddenBuiltins.length + deleted.length;
+  const deletedCount = hiddenBuiltins.length + deleted.length + deletedEvents.length;
 
   // Between lg and xl the sidebar would crowd the calendar, so it is always a
   // strip of the top-level icons there, and Expand opens the full sidebar as a
@@ -1442,6 +1513,19 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
                     hidden={!groupsOpen.deleted}
                     className="sidebar-tree mt-0.5 space-y-0.5"
                   >
+                    {/* Admins: restore every deleted slide and event at once. */}
+                    {isAdmin && (deleted.length > 0 || deletedEvents.length > 0) && (
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => setRestoreAllOpen(true)}
+                          className="flex w-full items-center gap-2 rounded-xl border border-transparent px-3 py-1.5 text-left text-sm font-medium text-sidebar-text transition-colors duration-150 hover:bg-sidebar-hover hover:text-sidebar-text-active focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal"
+                        >
+                          <ArrowCounterClockwiseIcon size={16} aria-hidden="true" className="shrink-0" />
+                          Restore all…
+                        </button>
+                      </li>
+                    )}
                     {hiddenBuiltins.map((b) => (
                       <li key={b.key}>
                         <div className="flex min-w-0 items-center justify-between gap-2 px-3 py-1.5">
@@ -1480,13 +1564,46 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
                             >
                               Restore
                             </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                className="text-sm font-medium text-sidebar-text hover:text-sidebar-text-active hover:underline"
+                                onClick={() => deleteForever(s)}
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                    {deletedEvents.map((e) => (
+                      <li key={e.id}>
+                        <div className="flex min-w-0 items-center justify-between gap-2 px-3 py-1.5">
+                          <span
+                            title={`${e.name} (${deletedEventDetail(e)})`}
+                            className="flex min-w-0 items-center text-sm text-sidebar-text-dim"
+                          >
+                            <KindTag label="Event" />
+                            <span className="truncate">{e.name}</span>
+                          </span>
+                          <span className="flex shrink-0 gap-2">
                             <button
                               type="button"
-                              className="text-sm font-medium text-sidebar-text hover:text-sidebar-text-active hover:underline"
-                              onClick={() => deleteForever(s)}
+                              className="text-sm font-medium text-sidebar-text-active hover:underline"
+                              onClick={() => restoreDeletedEvent(e)}
                             >
-                              Delete
+                              Restore
                             </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                className="text-sm font-medium text-sidebar-text hover:text-sidebar-text-active hover:underline"
+                                onClick={() => deleteEventForever(e)}
+                              >
+                                Delete
+                              </button>
+                            )}
                           </span>
                         </div>
                       </li>
@@ -1537,6 +1654,9 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
           </nav>
         </div>
       </div>
+      {isAdmin && restoreAllOpen && (
+        <RestoreAllDialog deleterIds={deleterIds} onClose={() => setRestoreAllOpen(false)} />
+      )}
     </>
   );
 }

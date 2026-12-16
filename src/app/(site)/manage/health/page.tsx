@@ -50,7 +50,7 @@ export default async function ScreenHealthPage() {
           This page refreshes itself every minute.
         </p>
         <div className="mt-6">
-          <ScreenHealth />
+          <ScreenHealth isAdmin={profile.role === "admin"} />
         </div>
       </Section>
     </div>

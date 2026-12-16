@@ -56,6 +56,8 @@ import { usePausedPages } from "./usePausedPages";
   name only, never the slug, so no TV's URL breaks. Delete first reads what
   uses the location (fetchLocationUsage) and is blocked, with links to fix
   each item, while any slide, page, or lost & found item still uses it.
+  Delete is admin-only (RLS and delete_bulletin_location, migration 0044), so
+  only admins see it; employees get Rename alone.
 */
 
 const PILL_FOCUS =
@@ -125,7 +127,7 @@ function openEditor(anchor: string) {
   window.location.hash = anchor;
 }
 
-export default function BulletinLocationsManager() {
+export default function BulletinLocationsManager({ isAdmin = false }: { isAdmin?: boolean }) {
   const [locations, setLocations] = useState<BulletinLocation[]>([]);
   // Screens per location id; null until loaded or if the read failed, in
   // which case the pills simply leave the count off.
@@ -515,14 +517,16 @@ export default function BulletinLocationsManager() {
               <Pencil size={22} aria-hidden="true" />
               Rename
             </button>
-            <button
-              type="button"
-              onClick={() => startDelete(location)}
-              className={`flex min-h-12 items-center gap-3 border-2 border-ink/30 px-4 py-2 text-left text-lg font-semibold text-ink hover:border-red hover:text-red ${PILL_FOCUS}`}
-            >
-              <Trash2 size={22} aria-hidden="true" />
-              Delete
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => startDelete(location)}
+                className={`flex min-h-12 items-center gap-3 border-2 border-ink/30 px-4 py-2 text-left text-lg font-semibold text-ink hover:border-red hover:text-red ${PILL_FOCUS}`}
+              >
+                <Trash2 size={22} aria-hidden="true" />
+                Delete
+              </button>
+            )}
           </div>
         )}
 

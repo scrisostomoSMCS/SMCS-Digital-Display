@@ -8,12 +8,20 @@ import { recurrenceFromColumns } from "./recurrence";
   view-only Live Calendar reads, so changes propagate via realtime. RLS
   ("Staff …" policies) enforces that only employee/admin can actually write.
 
+  Deleting is a soft delete (migration 0044): the event moves to Recently
+  deleted (deleted_at set) and every reader leaves it out until it is
+  restored. Only admins can delete an event permanently (RLS).
+
   Times follow the app-wide convention: stored as UTC wall-clock (an event at
   10:00 reads as 10:00 everywhere). The editor's FullCalendar uses timeZone="UTC"
   so the slot the employee picks maps straight to the stored value.
 */
 
-export type ManageEvent = DashboardEvent;
+export type ManageEvent = DashboardEvent & {
+  // Set while the event is in Recently deleted (0044), stamped by the database.
+  deletedAt?: string;
+  deletedBy?: string; // profiles.id; absent when an automation deleted it
+};
 
 // Form payload from the editor (ISO times already in UTC).
 export type EventFormData = {
@@ -40,6 +48,8 @@ type EventRow = {
   recurrence_days: number[] | null;
   recurrence_until: string | null;
   recurrence_exceptions: string[] | null;
+  deleted_at: string | null;
+  deleted_by: string | null;
 };
 
 function fromRow(r: EventRow): ManageEvent {
@@ -57,16 +67,20 @@ function fromRow(r: EventRow): ManageEvent {
       r.recurrence_until,
       r.recurrence_exceptions,
     ),
+    deletedAt: r.deleted_at ?? undefined,
+    deletedBy: r.deleted_by ?? undefined,
   };
 }
 
 const COLUMNS =
-  "id, name, description, location, starts_at, ends_at, all_day, color, recurrence_days, recurrence_until, recurrence_exceptions";
+  "id, name, description, location, starts_at, ends_at, all_day, color, recurrence_days, recurrence_until, recurrence_exceptions, deleted_at, deleted_by";
 
+// Every event on the calendar: everything except Recently deleted.
 export async function fetchAllEvents(): Promise<ManageEvent[]> {
   const { data, error } = await supabase
     .from("events")
     .select(COLUMNS)
+    .is("deleted_at", null)
     .order("starts_at", { ascending: true });
 
   if (error) {
@@ -133,12 +147,80 @@ export async function moveEvent(
   return null;
 }
 
-export async function deleteEvent(id: string): Promise<string | null> {
-  const { error } = await supabase.from("events").delete().eq("id", id);
+// Events in Recently deleted, most recently deleted first.
+export async function fetchDeletedEvents(): Promise<ManageEvent[]> {
+  const { data, error } = await supabase
+    .from("events")
+    .select(COLUMNS)
+    .not("deleted_at", "is", null)
+    .order("deleted_at", { ascending: false });
+  if (error) {
+    console.error("Failed to load deleted events:", error.message);
+    return [];
+  }
+  return (data ?? []).map((r) => fromRow(r as EventRow));
+}
+
+/*
+  Soft delete, restore and permanent delete ask PostgREST for the ids they
+  touched: a write RLS filtered out (an employee's permanent delete, or an
+  event that is already gone) "succeeds" with no error while changing nothing.
+*/
+const NO_ROWS =
+  "You don't have permission to change this event, or it no longer exists.";
+
+// Fired on window after a delete or restore succeeds, so the calendar and the
+// sidebar's Recently deleted reload in this tab without waiting for realtime
+// (same pattern as SLIDES_CHANGED_EVENT).
+export const EVENTS_CHANGED_EVENT = "smcs:events-changed";
+const eventsChanged = () => window.dispatchEvent(new Event(EVENTS_CHANGED_EVENT));
+
+// Moves the event (a whole series, for a repeating one) to Recently deleted.
+// The database replaces the timestamp sent here with its own clock and
+// records who deleted it (0044).
+export async function softDeleteEvent(id: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("events")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("id");
   if (error) {
     console.error("Delete event failed:", error.message);
     return error.message;
   }
+  if (!data?.length) return NO_ROWS;
+  eventsChanged();
+  return null;
+}
+
+export async function restoreEvent(id: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("events")
+    .update({ deleted_at: null })
+    .eq("id", id)
+    .select("id");
+  if (error) {
+    console.error("Restore event failed:", error.message);
+    return error.message;
+  }
+  if (!data?.length) return NO_ROWS;
+  eventsChanged();
+  return null;
+}
+
+// Permanent. Admins only (RLS); for anyone else no row is deleted.
+export async function deleteEvent(id: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("events")
+    .delete()
+    .eq("id", id)
+    .select("id");
+  if (error) {
+    console.error("Delete event failed:", error.message);
+    return error.message;
+  }
+  if (!data?.length) return NO_ROWS;
+  eventsChanged();
   return null;
 }
 

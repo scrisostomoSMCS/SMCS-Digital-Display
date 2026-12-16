@@ -234,9 +234,9 @@ export default function EventForm({
         </div>
         {isSeries && (
           <p className="mt-3 text-base text-ink/70">
-            Delete removes every date in this series. To cancel one day, use
-            Skip. To stop it repeating but keep past dates, set &ldquo;Ends
-            on&rdquo;.
+            Delete moves every date in this series to Recently deleted, where
+            it can be restored. To cancel one day, use Skip. To stop it
+            repeating but keep past dates, set &ldquo;Ends on&rdquo;.
           </p>
         )}
       </form>

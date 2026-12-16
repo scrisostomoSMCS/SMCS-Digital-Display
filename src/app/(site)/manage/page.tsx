@@ -156,7 +156,7 @@ export default async function ManagePage() {
                 their text and choose which locations show each page below.
               </p>
               <div className="mt-6 space-y-8">
-                <BulletinLocationsManager />
+                <BulletinLocationsManager isAdmin={profile.role === "admin"} />
                 <div>
                   <h3 className="text-2xl font-bold text-blue">
                     Shared bulletin pages

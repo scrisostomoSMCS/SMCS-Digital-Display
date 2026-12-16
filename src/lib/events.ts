@@ -40,8 +40,14 @@ type EventRow = {
   recurrence_days: number[] | null;
   recurrence_until: string | null;
   recurrence_exceptions: string[] | null;
+  deleted_at?: string | null; // selected only where it is filtered in code
 };
 
+/*
+  Events in Recently deleted (deleted_at set, migration 0044) are still
+  readable, the same as soft-deleted slides, so every query here leaves them
+  out itself.
+*/
 const EVENT_COLUMNS =
   "id, name, description, location, starts_at, ends_at, all_day, color, recurrence_days, recurrence_until, recurrence_exceptions";
 
@@ -81,6 +87,7 @@ export async function fetchDashboardEvents(): Promise<DashboardEvent[]> {
     // checks it) and so signed-in staff, whose RLS reads ALL events, see the
     // same Live Calendar as the public.
     .eq("show_on_dashboard", true)
+    .is("deleted_at", null)
     .order("starts_at", { ascending: true });
 
   if (error) {
@@ -118,6 +125,7 @@ export async function fetchTodaysEvents(): Promise<DashboardEvent[]> {
     .from("events")
     .select(EVENT_COLUMNS)
     .eq("show_on_dashboard", true)
+    .is("deleted_at", null)
     .or(
       `and(starts_at.gte."${start}",starts_at.lt."${end}"),` +
         `and(recurrence_days.not.is.null,starts_at.lt."${end}",` +
@@ -147,7 +155,7 @@ export async function fetchMySchedule(): Promise<DashboardEvent[]> {
   const { data, error } = await supabase
     .from("signups")
     .select(
-      `event:events(${EVENT_COLUMNS})` as const,
+      `event:events(${EVENT_COLUMNS}, deleted_at)` as const,
     );
 
   if (error) {
@@ -163,5 +171,6 @@ export async function fetchMySchedule(): Promise<DashboardEvent[]> {
       if (!e) return [];
       return Array.isArray(e) ? e : [e];
     })
+    .filter((e) => !e.deleted_at)
     .map(fromRow);
 }

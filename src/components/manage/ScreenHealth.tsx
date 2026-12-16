@@ -100,7 +100,9 @@ function Timestamp({ at, now }: { at: string | null; now: number }) {
   return <span title={absoluteTime(at) ?? undefined}>{relative}</span>;
 }
 
-export default function ScreenHealth() {
+// isAdmin: from the page's server-side role check; only admins see Remove
+// (RLS allows only admins to delete screens, migration 0044).
+export default function ScreenHealth({ isAdmin = false }: { isAdmin?: boolean }) {
   const [screens, setScreens] = useState<Screen[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -297,7 +299,7 @@ export default function ScreenHealth() {
         </>
       )}
 
-      <ScreenManager screens={screens} onChanged={load} />
+      <ScreenManager screens={screens} onChanged={load} isAdmin={isAdmin} />
     </div>
   );
 }

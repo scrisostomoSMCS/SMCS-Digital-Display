@@ -92,15 +92,20 @@ function pacificOffsetMinutes(t: number): number {
   return (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0));
 }
 
-// The UTC instant of Pacific midnight starting the day `ymd` (+ `addDays`).
-// Corrected twice so a day that starts or ends on a DST change lands right.
-function pacificMidnight(ymd: string, addDays = 0): string {
+// The UTC instant of a Pacific wall-clock time: day `ymd` (+ `addDays`) at
+// `hm` ("HH:MM", midnight by default). Corrected twice so a time on a day
+// that starts or ends on a DST change lands right.
+export function pacificToUtc(ymd: string, hm = "00:00", addDays = 0): string {
   const [y, mo, d] = ymd.split("-").map(Number);
-  const wall = Date.UTC(y, mo - 1, d + addDays);
+  const [h, mi] = hm.split(":").map(Number);
+  const wall = Date.UTC(y, mo - 1, d + addDays, h || 0, mi || 0);
   let t = wall;
   for (let i = 0; i < 2; i++) t = wall - pacificOffsetMinutes(t) * 60_000;
   return new Date(t).toISOString();
 }
+
+// The UTC instant of Pacific midnight starting the day `ymd` (+ `addDays`).
+const pacificMidnight = (ymd: string, addDays = 0) => pacificToUtc(ymd, "00:00", addDays);
 
 // An entry's Pacific calendar day, "YYYY-MM-DD" (en-CA formats it that way).
 const ymdFmt = new Intl.DateTimeFormat("en-CA", {

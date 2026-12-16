@@ -20,8 +20,9 @@ import {
   createEvent,
   updateEvent,
   moveEvent,
-  deleteEvent,
+  softDeleteEvent,
   setSkippedDates,
+  EVENTS_CHANGED_EVENT,
   type ManageEvent,
 } from "@/lib/manageEvents";
 import {
@@ -119,8 +120,11 @@ export default function ManageCalendar() {
         load,
       )
       .subscribe();
+    // A restore from Recently deleted in this tab reloads directly.
+    window.addEventListener(EVENTS_CHANGED_EVENT, load);
     return () => {
       supabase.removeChannel(channel);
+      window.removeEventListener(EVENTS_CHANGED_EVENT, load);
     };
   }, [load]);
 
@@ -265,11 +269,13 @@ export default function ManageCalendar() {
     load();
   }
 
+  // Moves the event (the whole series, for a repeating one) to Recently
+  // deleted, where staff can restore it.
   async function handleDelete() {
     if (!form?.id) return;
     setSaving(true);
     setError(null);
-    const err = await deleteEvent(form.id);
+    const err = await softDeleteEvent(form.id);
     setSaving(false);
     if (err) {
       setError(err);

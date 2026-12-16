@@ -109,6 +109,11 @@ export type Slide = {
   content: unknown;
   position: number;
   hidden: boolean; // soft-deleted (recoverable), not shown on the display
+  // When it went to Recently deleted and who sent it there, stamped by the
+  // database (migration 0044). null while not deleted, and for slides deleted
+  // before 0044. deletedBy is also null when an automation deleted it.
+  deletedAt: string | null;
+  deletedBy: string | null;
   // Staff "Hide slide" toggle (migration 0031): kept off every screen but still
   // listed, editable, and previewable on the manage page. Not the soft delete.
   paused: boolean;
@@ -156,6 +161,8 @@ type SlideRow = {
   content: unknown;
   position: number;
   hidden: boolean | null;
+  deleted_at: string | null;
+  deleted_by: string | null;
   is_paused: boolean | null;
   updated_at: string | null;
   slide_locations: { location_id: string }[] | null;
@@ -187,6 +194,8 @@ function fromRow(r: SlideRow): Slide {
     content: r.content ?? null,
     position: r.position,
     hidden: r.hidden ?? false,
+    deletedAt: r.deleted_at,
+    deletedBy: r.deleted_by,
     paused: r.is_paused ?? false,
     updatedAt: r.updated_at,
     locationIds: (r.slide_locations ?? []).map((x) => x.location_id),
@@ -194,7 +203,7 @@ function fromRow(r: SlideRow): Slide {
 }
 
 const COLUMNS =
-  "id, template, background, title, title_es, body, body_es, items, items_es, caption, caption_es, image_path, menu, content, position, hidden, is_paused, updated_at, slide_locations(location_id)";
+  "id, template, background, title, title_es, body, body_es, items, items_es, caption, caption_es, image_path, menu, content, position, hidden, deleted_at, deleted_by, is_paused, updated_at, slide_locations(location_id)";
 
 // Visible slides (shown on the display and as normal sidebar entries).
 // An unreadable table reads as no slides; see fetchSlidesOrNull for callers
@@ -248,12 +257,15 @@ export async function fetchSlidesOrNull(
   );
 }
 
-// Soft-deleted slides (for the "Recently deleted" recovery list).
+// Soft-deleted slides (for the "Recently deleted" recovery list), most
+// recently deleted first; slides deleted before migration 0044 have no
+// deletion time and come last, in rotation order.
 export async function fetchDeletedSlides(): Promise<Slide[]> {
   const { data, error } = await supabase
     .from("slides")
     .select(COLUMNS)
     .eq("hidden", true)
+    .order("deleted_at", { ascending: false, nullsFirst: false })
     .order("position", { ascending: true });
   if (error) return [];
   return (data ?? []).map((r) => fromRow(r as SlideRow));
@@ -272,7 +284,8 @@ const NO_ROWS =
 export const SLIDES_CHANGED_EVENT = "smcs:slides-changed";
 const slidesChanged = () => window.dispatchEvent(new Event(SLIDES_CHANGED_EVENT));
 
-// Soft-delete (hidden=true) or restore (false).
+// Soft-delete (hidden=true) or restore (false). Who and when are stamped by
+// the database (migration 0044).
 export async function setSlideHidden(
   id: string,
   hidden: boolean,
@@ -400,6 +413,8 @@ export async function updateSlide(
   return locationError;
 }
 
+// Permanent. Admins only (RLS, migration 0044); for anyone else no row is
+// deleted and this returns NO_ROWS.
 export async function deleteSlide(id: string): Promise<string | null> {
   const { data, error } = await supabase
     .from("slides")

@@ -28,6 +28,9 @@ import { inputClass, labelClass, smallBtn } from "./editorFields";
   The location is NOT in the URL: the TV looks it up from this screen record
   at boot and at every 5-minute check-in (migration 0039, ScreenBulletin), so
   changing a screen's location here reaches the TV on its own.
+
+  Removing a screen is admin-only (RLS, migration 0044), so the Remove button
+  only shows for admins.
 */
 
 // The URL a TV should load. Older URLs that also carry ?location= keep
@@ -71,9 +74,11 @@ function LocationSelect({
 export default function ScreenManager({
   screens,
   onChanged,
+  isAdmin = false,
 }: {
   screens: Screen[];
   onChanged: () => Promise<void>;
+  isAdmin?: boolean;
 }) {
   const [locations, setLocations] = useState<BulletinLocation[]>([]);
   // Open by default only when there is nothing to monitor yet; afterwards the
@@ -337,15 +342,17 @@ export default function ScreenManager({
                             {screenPath(screen)}
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => removeScreen(screen)}
-                          className="shrink-0 p-2 text-ink/50 hover:bg-ink/5 hover:text-blue"
-                          aria-label={`Remove ${screen.name}`}
-                          title="Remove screen"
-                        >
-                          <Trash2 size={20} aria-hidden="true" />
-                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => removeScreen(screen)}
+                            className="shrink-0 p-2 text-ink/50 hover:bg-ink/5 hover:text-blue"
+                            aria-label={`Remove ${screen.name}`}
+                            title="Remove screen"
+                          >
+                            <Trash2 size={20} aria-hidden="true" />
+                          </button>
+                        )}
                       </div>
                       <div className="mt-4 flex flex-wrap gap-2">
                         <button

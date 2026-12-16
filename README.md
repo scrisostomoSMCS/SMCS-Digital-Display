@@ -608,8 +608,11 @@ Useful to know:
 
 - **Hide slide**, the switch at the top of each slide or page panel, takes it
   off every screen without deleting it.
-- **Deleting is recoverable.** Deleted slides and pages go to **Recently
-  deleted** in the manage sidebar, with a Restore button.
+- **Deleting is recoverable.** Deleted slides, pages and calendar events go
+  to **Recently deleted** in the manage sidebar, with a Restore button. Only
+  admins can delete something permanently from there, or use **Restore all**
+  (optionally only what one person deleted, or only since a given time).
+  Deleting a display location or a screen is also admin-only.
 - **Screen health** (`/manage/health`) lists the TVs; see
   [section 3](#3-add-a-new-screen-software-side).
 - **Logs** (`/manage/logs`, admins only) shows who changed what and when,
