@@ -9,6 +9,7 @@ import {
   SERVICE_ICONS,
   MAX_SERVICES_PER_PAGE,
   newServicePage,
+  softDeleteServicePage,
   type InfoContent,
   type InfoService,
   type InfoServicePage,
@@ -34,7 +35,6 @@ import {
   NEW_ARRIVALS_LIMITS,
 } from "@/lib/bulletinLimits";
 import {
-  deleteBulletinPageLocations,
   fetchBulletinPageLocations,
   FIXED_BULLETIN_PAGE_KEYS,
   servicePageKey,
@@ -243,7 +243,6 @@ export default function InfoContentEditor() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [removedServicePageKeys, setRemovedServicePageKeys] = useState<string[]>([]);
 
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (id: string) =>
@@ -283,13 +282,9 @@ export default function InfoContentEditor() {
   contentRef.current = content;
   const loadedRef = useRef(loaded);
   loadedRef.current = loaded;
-  const removedKeysRef = useRef(removedServicePageKeys);
-  removedKeysRef.current = removedServicePageKeys;
   useEffect(() => {
     const reload = async () => {
-      const isDirty =
-        contentRef.current !== loadedRef.current ||
-        removedKeysRef.current.length > 0;
+      const isDirty = contentRef.current !== loadedRef.current;
       if (isDirty) return;
       const c = await fetchInfoContent();
       setContent(c);
@@ -368,21 +363,9 @@ export default function InfoContentEditor() {
     setWarnings([]);
     const result = await saveInfoContent(content, loaded);
     setSaving(false);
+    // A refused delete comes back as SERVICES_PAGES_CHANGED (save route).
     if (result.error) setError(result.error);
     else {
-      // A removed page's location rows and its "Hide slide" flag go with it.
-      const cleanupErrors = await Promise.all(
-        removedServicePageKeys.flatMap((key) => [
-          deleteBulletinPageLocations(key),
-          ...(paused.includes(key) ? [setPagePaused(key, false)] : []),
-        ]),
-      );
-      const cleanupError = cleanupErrors.find(Boolean);
-      if (cleanupError) {
-        setError(`Page changes saved, but old location settings could not be removed: ${cleanupError}`);
-        return;
-      }
-      setRemovedServicePageKeys([]);
       // The server returns the merged content, including any Spanish it just
       // auto-translated, so the (collapsed) Spanish fields reflect it right
       // away without a refetch. It also becomes the new diff baseline.
@@ -437,9 +420,7 @@ export default function InfoContentEditor() {
 
   // Reference equality is enough: every edit path rebuilds `content`
   // immutably, and both load and save reset the two to the same object.
-  // Removing a services page also queues a location cleanup, which is
-  // unsaved work even though it already shows up as a content change.
-  const dirty = content !== loaded || removedServicePageKeys.length > 0;
+  const dirty = content !== loaded;
 
   // Repeatable "This Week's Services" pages (each up to MAX_SERVICES_PER_PAGE).
   // Every page carries its own title/titleEs plus its list of services.
@@ -450,19 +431,19 @@ export default function InfoContentEditor() {
     });
   const addServicesPage = () =>
     setServices({ pages: [...servicesPages, newServicePage()] });
+  // Moves the page to Recently deleted when the employee saves (migration
+  // 0045). Its location targeting and "Hide slide" flag stay, so a restore
+  // brings it back exactly as it was.
   const removeServicesPage = (idx: number) => {
     if (servicesPages.length <= 1) return;
     if (
       !window.confirm(
-        `Remove "This Week's Services — Page ${idx + 1}"? Its services will be deleted.`,
+        `Remove "This Week's Services — Page ${idx + 1}"? When you save, it moves to Recently deleted, where it can be restored.`,
       )
     )
       return;
-    setRemovedServicePageKeys((keys) => [
-      ...keys,
-      servicePageKey(servicesPages[idx].id),
-    ]);
-    setServices({ pages: servicesPages.filter((_, i) => i !== idx) });
+    const id = servicesPages[idx].id;
+    setContent((c) => (c ? softDeleteServicePage(c, id) : c));
   };
 
   return (

@@ -2,6 +2,7 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { translateChangedFields } from "@/lib/translateInfoContent.server";
 import {
   MAX_SERVICES_PER_PAGE,
+  SERVICES_PAGES_CHANGED,
   stampPageUpdates,
   type InfoContent,
 } from "@/lib/infoContent";
@@ -78,6 +79,12 @@ export async function POST(req: Request) {
     .upsert({ id: 1, content: stamped });
 
   if (error) {
+    // The database refused to delete a services page for good (admins only,
+    // migration 0045). For staff this almost always means the editor is out
+    // of date, so say that rather than the raw error.
+    if (error.message === "services_page_removed") {
+      return Response.json({ error: SERVICES_PAGES_CHANGED }, { status: 409 });
+    }
     return Response.json({ error: error.message }, { status: 500 });
   }
 

@@ -45,12 +45,18 @@ import {
   fetchSidebarNames,
   setSidebarName,
   customSlideNameKey,
+  setPagePaused,
   type BuiltinKey,
   type SidebarNames,
 } from "@/lib/displaySettings";
 import {
   fetchInfoContent,
   saveInfoContent,
+  softDeleteServicePage,
+  restoreServicePage,
+  purgeServicePage,
+  SERVICES_PAGES_CHANGED,
+  type DeletedServicePage,
   type InfoContent,
 } from "@/lib/infoContent";
 import {
@@ -82,14 +88,16 @@ import { usePausedPages } from "./usePausedPages";
   New arrivals, the featured-group (pregnant women) page, and events today can
   all be deleted from the rotation like a custom slide, RECOVERABLE via
   "Recently deleted" with a Restore action. Services pages are the repeatable
-  type: each numbered page gets its own three-dot Delete (permanent, no
-  restore, matching "Remove this page" inside the editor), but at least one
-  page must always remain, so the last one has no Delete option.
+  type: each numbered page gets its own three-dot Delete, which moves it to
+  Recently deleted (migration 0045, the same as "Remove this page" inside the
+  editor), but at least one page must always remain, so the last one has no
+  Delete option.
 
   Recently deleted also lists deleted calendar events (a whole series for a
-  repeating one), each with Restore. Permanent Delete there is admin-only
-  (RLS, migration 0044), and so is "Restore all", which brings back every
-  deleted slide and event, optionally only one person's or only since a time.
+  repeating one) and deleted services pages, each with Restore. Permanent
+  Delete there is admin-only (enforced in the database, migrations 0044 and
+  0045), and so is "Restore all", which brings back every deleted slide,
+  event and services page, optionally only one person's or only since a time.
 
   Double-clicking any slide name renames it. The name is stored in
   display_settings.sidebar_names and labels the sidebar and the matching panel
@@ -181,7 +189,8 @@ function HiddenTag() {
   );
 }
 
-// Tells a deleted event apart from a deleted slide in Recently deleted.
+// Tells a deleted event or services page apart from a deleted slide in
+// Recently deleted.
 function KindTag({ label }: { label: string }) {
   return (
     <span className="mr-1.5 shrink-0 rounded border border-current px-1.5 text-xs leading-tight font-medium uppercase tracking-wide text-sidebar-text-dim">
@@ -616,6 +625,11 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
   // unfiltered and in order so anchors line up 1:1 with InfoContentEditor's
   // own panel ids ("services-page-N" keyed off the same array index).
   const servicesPages = infoContent?.services.pages ?? [];
+  const deletedServicesPages = infoContent?.services.deletedPages ?? [];
+  // A deleted page is named by its sidebar name, else the number it had.
+  const deletedServicesPageName = (page: DeletedServicePage) =>
+    names[servicePageKey(page.id)] ||
+    `This Week's Services — Page ${page.position === null ? "?" : page.position + 1}`;
   const serviceLinks = servicesPages.map((page, i) => ({
     id: page.id,
     anchor: `services-page-${i + 1}`,
@@ -907,35 +921,77 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
     await setHiddenBuiltins([...hidden, key]);
   }
 
-  // Permanent (no restore), matching the "Remove this page" button inside
-  // InfoContentEditor's own panel — this is the same action, just reachable
-  // from the sidebar too. Always at least one page must remain, so this is
-  // only offered while there's more than one (see the SlideMenu call below).
+  // Saves a services page change made below. A save the database refused as
+  // out of date gets the plain "reload" message, without a prefix.
+  async function saveServicesChange(next: InfoContent, failure: string): Promise<boolean> {
+    if (!infoContent) return false;
+    const result = await saveInfoContent(next, infoContent);
+    if (result.error) {
+      window.alert(
+        result.error === SERVICES_PAGES_CHANGED
+          ? SERVICES_PAGES_CHANGED
+          : `${failure}: ${result.error}`,
+      );
+      return false;
+    }
+    setInfoContent(result.content ?? next);
+    return true;
+  }
+
+  // Moves the page to Recently deleted, the same as the "Remove this page"
+  // button inside InfoContentEditor's own panel (migration 0045). Its location
+  // targeting and "Hide slide" flag stay for a restore. At least one page must
+  // remain, so this is only offered while there's more than one (see the
+  // SlideMenu call below).
   async function removeServicesPage(idx: number) {
     if (!infoContent) return;
     const pages = infoContent.services.pages;
     if (pages.length <= 1) return;
-    const page = pages[idx];
     if (
       !window.confirm(
-        `Remove "This Week's Services — Page ${idx + 1}"? Its services will be deleted.`,
+        `Remove "This Week's Services — Page ${idx + 1}"? You can restore it from “Recently deleted”.`,
       )
     )
       return;
-    const next: InfoContent = {
-      ...infoContent,
-      services: {
-        ...infoContent.services,
-        pages: pages.filter((_, i) => i !== idx),
-      },
-    };
-    const result = await saveInfoContent(next, infoContent);
-    if (result.error) {
-      window.alert(`Couldn't remove the page: ${result.error}`);
+    await saveServicesChange(
+      softDeleteServicePage(infoContent, pages[idx].id),
+      "Couldn't remove the page",
+    );
+  }
+
+  async function restoreDeletedServicesPage(page: DeletedServicePage) {
+    if (!infoContent) return;
+    await saveServicesChange(
+      restoreServicePage(infoContent, page.id),
+      "Couldn't restore the page",
+    );
+  }
+
+  // Admins only, like deleteForever (the database refuses anyone else). Its
+  // location rows and "Hide slide" flag go with it, as they used to when a
+  // services page was removed.
+  async function deleteServicesPageForever(page: DeletedServicePage) {
+    if (!infoContent) return;
+    if (
+      !window.confirm(
+        `Permanently delete “${deletedServicesPageName(page)}”? This cannot be undone.`,
+      )
+    )
       return;
+    const saved = await saveServicesChange(
+      purgeServicePage(infoContent, page.id),
+      "Couldn't delete the page",
+    );
+    if (!saved) return;
+    const key = servicePageKey(page.id);
+    const cleanupErrors = await Promise.all([
+      deleteBulletinPageLocations(key),
+      ...(paused.includes(key) ? [setPagePaused(key, false)] : []),
+    ]);
+    const cleanupError = cleanupErrors.find(Boolean);
+    if (cleanupError) {
+      window.alert(`The page was deleted, but its location settings could not be removed: ${cleanupError}`);
     }
-    await deleteBulletinPageLocations(servicePageKey(page.id));
-    setInfoContent(result.content ?? next);
   }
 
   // Soft delete, moves the slide to "Recently deleted" (recoverable).
@@ -985,15 +1041,20 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
     if (error) window.alert(`Couldn't delete the event: ${error}`);
   }
 
-  const hasRecoverable =
-    hiddenBuiltins.length > 0 || deleted.length > 0 || deletedEvents.length > 0;
-  // Everyone who deleted a slide or event still in Recently deleted, for the
-  // Restore all "Deleted by" filter.
+  // What "Restore all" covers: everything in Recently deleted except the
+  // built-in pages, which keep their own Restore.
+  const hasRestorable =
+    deleted.length > 0 || deletedEvents.length > 0 || deletedServicesPages.length > 0;
+  const hasRecoverable = hiddenBuiltins.length > 0 || hasRestorable;
+  // Everyone who deleted something still in Recently deleted, for the Restore
+  // all "Deleted by" filter.
   const deleterIds = [
     ...new Set(
-      [...deleted.map((s) => s.deletedBy), ...deletedEvents.map((e) => e.deletedBy)].filter(
-        (id): id is string => !!id,
-      ),
+      [
+        ...deleted.map((s) => s.deletedBy),
+        ...deletedEvents.map((e) => e.deletedBy),
+        ...deletedServicesPages.map((p) => p.deletedBy),
+      ].filter((id): id is string => !!id),
     ),
   ];
 
@@ -1030,7 +1091,8 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
       (b) => b.key !== "services" && b.nameKey && paused.includes(b.nameKey),
     ).length;
   const customHiddenCount = slides.filter((s) => s.paused).length;
-  const deletedCount = hiddenBuiltins.length + deleted.length + deletedEvents.length;
+  const deletedCount =
+    hiddenBuiltins.length + deleted.length + deletedEvents.length + deletedServicesPages.length;
 
   // Between lg and xl the sidebar would crowd the calendar, so it is always a
   // strip of the top-level icons there, and Expand opens the full sidebar as a
@@ -1513,8 +1575,8 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
                     hidden={!groupsOpen.deleted}
                     className="sidebar-tree mt-0.5 space-y-0.5"
                   >
-                    {/* Admins: restore every deleted slide and event at once. */}
-                    {isAdmin && (deleted.length > 0 || deletedEvents.length > 0) && (
+                    {/* Admins: restore every deleted slide, event and services page at once. */}
+                    {isAdmin && hasRestorable && (
                       <li>
                         <button
                           type="button"
@@ -1569,6 +1631,41 @@ export default function ManageSidebar({ isAdmin = false }: { isAdmin?: boolean }
                                 type="button"
                                 className="text-sm font-medium text-sidebar-text hover:text-sidebar-text-active hover:underline"
                                 onClick={() => deleteForever(s)}
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                    {deletedServicesPages.map((p) => (
+                      <li key={p.id}>
+                        <div className="flex min-w-0 items-center justify-between gap-2 px-3 py-1.5">
+                          <span
+                            title={`${deletedServicesPageName(p)}${
+                              p.services.length
+                                ? ` (${p.services.map((s) => s.name).join(", ")})`
+                                : ""
+                            }`}
+                            className="flex min-w-0 items-center text-sm text-sidebar-text-dim"
+                          >
+                            <KindTag label="Services page" />
+                            <span className="truncate">{deletedServicesPageName(p)}</span>
+                          </span>
+                          <span className="flex shrink-0 gap-2">
+                            <button
+                              type="button"
+                              className="text-sm font-medium text-sidebar-text-active hover:underline"
+                              onClick={() => restoreDeletedServicesPage(p)}
+                            >
+                              Restore
+                            </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                className="text-sm font-medium text-sidebar-text hover:text-sidebar-text-active hover:underline"
+                                onClick={() => deleteServicesPageForever(p)}
                               >
                                 Delete
                               </button>

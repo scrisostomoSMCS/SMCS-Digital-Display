@@ -128,10 +128,40 @@ export const newServicePage = (): InfoServicePage => ({
   showWeather: true,
 });
 
+/*
+  A services page in Recently deleted (migration 0045). "Remove this page"
+  moves the page out of `pages` into `deletedPages` unchanged, so everything
+  that reads `pages` (the display, the TVs, the editor) leaves it out, and a
+  restore puts it back with its text, location targeting, "Hide slide" flag
+  and sidebar name as they were. Staff can restore; only admins can delete
+  one for good (the database rejects anyone else).
+
+  deletedAt, deletedBy and position (its index in `pages` when it was
+  deleted) are stamped by the database; whatever the client sends for them is
+  replaced.
+*/
+export type DeletedServicePage = InfoServicePage & {
+  deletedAt: string | null;
+  deletedBy: string | null; // profiles.id
+  position: number | null;
+};
+
 export type InfoServicesContent = {
   // One or more numbered pages, shown consecutively in the rotation.
   pages: InfoServicePage[];
+  // Recently deleted. Absent until the first page is deleted.
+  deletedPages?: DeletedServicePage[];
 };
+
+/*
+  What staff see when the database refuses a save because it would delete a
+  services page for good (migration 0045). Besides an employee trying it
+  outright, it is what saving from an editor opened before someone else
+  changed the services pages looks like, so the message asks for a reload.
+  The save route returns it in place of the raw error.
+*/
+export const SERVICES_PAGES_CHANGED =
+  "Someone else changed the services pages. Reload and try again.";
 
 /*
   Per-page "last updated" stamps, shown on the manage page only.
@@ -344,6 +374,10 @@ type SavedServicePage = {
   titleEs?: string;
   services?: InfoService[];
   showWeather?: unknown; // anything but literal false reads as ON
+  // deletedPages entries only (0045).
+  deletedAt?: unknown;
+  deletedBy?: unknown;
+  position?: unknown;
 };
 type SavedServicesContent = {
   title?: string; // legacy SHARED title (migrated onto each page)
@@ -352,6 +386,7 @@ type SavedServicesContent = {
   page1?: InfoService[]; // legacy fixed two-page shape
   page2?: InfoService[];
   items?: InfoService[]; // oldest single-list shape
+  deletedPages?: unknown; // Recently deleted (0045)
 };
 
 type SavedInfoContent = Omit<Partial<InfoContent>, "services"> & {
@@ -411,7 +446,79 @@ function normalizeServices(saved?: SavedServicesContent): InfoServicesContent {
   }
 
   if (pages.length === 0) pages = [toPage([], "saved-1")];
-  return { pages };
+
+  // Carried through every read, so the editor's next save keeps them: a save
+  // without them would delete them for good (refused unless admin, 0045).
+  const deletedPages: DeletedServicePage[] = (
+    Array.isArray(saved.deletedPages) ? (saved.deletedPages as unknown[]) : []
+  )
+    .filter(
+      (p): p is SavedServicePage & { id: string } =>
+        !!p && typeof p === "object" && typeof (p as SavedServicePage).id === "string",
+    )
+    .map((p) => ({
+      ...toPage(p.services, p.id, p.title, p.titleEs, p.showWeather),
+      deletedAt: typeof p.deletedAt === "string" ? p.deletedAt : null,
+      deletedBy: typeof p.deletedBy === "string" ? p.deletedBy : null,
+      position: typeof p.position === "number" ? p.position : null,
+    }));
+  return deletedPages.length > 0 ? { pages, deletedPages } : { pages };
+}
+
+/* --- Recently deleted services pages (migration 0045) ------------------- */
+
+// Moves a page to Recently deleted. The database stamps who, when, and where
+// it was; the position sent here is replaced.
+export function softDeleteServicePage(c: InfoContent, id: string): InfoContent {
+  const index = c.services.pages.findIndex((p) => p.id === id);
+  if (index === -1) return c;
+  return {
+    ...c,
+    services: {
+      ...c.services,
+      pages: c.services.pages.filter((p) => p.id !== id),
+      deletedPages: [
+        ...(c.services.deletedPages ?? []),
+        { ...c.services.pages[index], deletedAt: null, deletedBy: null, position: index },
+      ],
+    },
+  };
+}
+
+// Puts a page back where it was, clamped to the current number of pages
+// (pages may have been removed since). Same rule as restore_soft_deleted.
+export function restoreServicePage(c: InfoContent, id: string): InfoContent {
+  const entry = c.services.deletedPages?.find((p) => p.id === id);
+  if (!entry) return c;
+  const page: InfoServicePage = {
+    id: entry.id,
+    title: entry.title,
+    titleEs: entry.titleEs,
+    services: entry.services,
+    showWeather: entry.showWeather,
+  };
+  const pages = [...c.services.pages];
+  const at = Math.min(Math.max(entry.position ?? pages.length, 0), pages.length);
+  pages.splice(at, 0, page);
+  return {
+    ...c,
+    services: {
+      ...c.services,
+      pages,
+      deletedPages: (c.services.deletedPages ?? []).filter((p) => p.id !== id),
+    },
+  };
+}
+
+// Removes a page from Recently deleted for good. Admins only (0045).
+export function purgeServicePage(c: InfoContent, id: string): InfoContent {
+  return {
+    ...c,
+    services: {
+      ...c.services,
+      deletedPages: (c.services.deletedPages ?? []).filter((p) => p.id !== id),
+    },
+  };
 }
 
 // Merge a saved (possibly partial) blob over the defaults so missing keys fall
@@ -495,7 +602,9 @@ function backfillSpanish(c: InfoContent): InfoContent {
 */
 function editablePages(c: InfoContent): { key: string; value: unknown }[] {
   return [
-    ...c.services.pages.map((page) => ({
+    // Pages in Recently deleted too, so a deleted page keeps its stamp and
+    // comes back from a restore with it unchanged.
+    ...[...c.services.pages, ...(c.services.deletedPages ?? [])].map((page) => ({
       key: servicePageKey(page.id),
       // `id` is identity, not content, so it is not compared: moving a page in
       // the running order is not an edit to it.

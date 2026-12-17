@@ -15,13 +15,15 @@ import {
 } from "@/lib/softDelete";
 
 /*
-  Admin-only "Restore all" for Recently deleted: every deleted custom slide
-  and calendar event, or only those one person deleted and/or deleted since a
-  Pacific date and time. The count shown is a preview from the same database
+  Admin-only "Restore all" for Recently deleted: every deleted custom slide,
+  calendar event and services page, or only those one person deleted and/or
+  deleted since a Pacific date and time. The count shown is a preview from the same database
   function and filters as the restore itself (lib/softDelete), and nothing is
   restored until the admin confirms that number.
 
-  Built-in pages are not included; they keep their own Restore in the list.
+  The other built-in pages are not included; they keep their own Restore in
+  the list. Restored services pages reach the sidebar and the editor through
+  the info_content realtime subscriptions they already have.
 
   Rendered into document.body: the sidebar clips its own contents, and this
   has to sit over the whole page.
@@ -93,7 +95,7 @@ export default function RestoreAllDialog({
     }));
   };
 
-  const total = preview ? preview.slides + preview.events : 0;
+  const total = preview ? preview.slides + preview.events + preview.servicesPages : 0;
   const filtered = filters.deletedBy !== null || filters.sinceDay !== null;
   const deleters = deleterIds
     .map((id) => ({ id, name: names[id] ?? "Unknown user" }))
@@ -151,8 +153,9 @@ export default function RestoreAllDialog({
         ) : (
           <>
             <p className="mt-4 text-base text-ink/80">
-              Brings back deleted custom slides and calendar events. Built-in
-              pages keep their own Restore in the list.
+              Brings back deleted custom slides, calendar events and services
+              pages. The other built-in pages keep their own Restore in the
+              list.
             </p>
 
             <label className="mt-4 block text-base font-semibold">
