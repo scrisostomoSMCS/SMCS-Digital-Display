@@ -793,12 +793,12 @@ GitHub repository *variables*.
 
 **Where it runs and where the secrets live.**
 
-- **Repository:** the workflows run from the **`nickaustinn/SMCS-Website`**
+- **Repository:** the workflows run from the **`scrisostomoSMCS/SMCS-Digital-Display`**
   GitHub repository, on its `main` branch.
 - **Repository lock:** each workflow has an
-  `if: github.repository == 'nickaustinn/SMCS-Website'` guard, so it is
-  skipped in any other copy of the repo. `0040` and `0041` dispatch to that
-  repo too (`c_repo`).
+  `if: github.repository == 'scrisostomoSMCS/SMCS-Digital-Display'` guard, so it is
+  skipped in any other copy of the repo. `0046` dispatches to that repo too
+  (`c_repo`; first set in `0040`/`0041`).
 - **Moving the jobs to another repository:** update the guards and `c_repo`
   together, and re-create the secrets and variables in the new repository.
 - **Job secrets:** stored as GitHub Actions secrets in that repository

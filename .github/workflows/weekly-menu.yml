@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   weekly-menu:
-    if: github.repository == 'nickaustinn/SMCS-Website'
+    if: github.repository == 'scrisostomoSMCS/SMCS-Digital-Display'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
