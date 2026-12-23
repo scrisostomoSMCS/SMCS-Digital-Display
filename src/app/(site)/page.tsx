@@ -14,14 +14,14 @@ export default async function Home() {
       {/* Live bed counts, shown bottom-left on arrival until dismissed. */}
       <BedAvailabilityPopup />
 
-      {/* Hero, background photo (public/hero.avif) behind the bulletin preview.
+      {/* Hero, background photo (public/home-hero.avif) behind the bulletin preview.
           A neutral dark scrim over the photo darkens it and keeps the white
           text readable; adjust bg-ink/NN to darken more or less. The nav bar
           overlays the top of this image on the home page (see NavBar). */}
       <section className="relative flex min-h-[calc(100vh-3rem)] items-center overflow-hidden bg-blue text-paper">
         <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: "url('/hero.avif')" }}
+          className="absolute inset-0 bg-cover bg-[position:90%_center] lg:bg-center"
+          style={{ backgroundImage: "url('/home-hero.avif')" }}
           aria-hidden="true"
         />
         <div className="absolute inset-0 bg-ink/70" aria-hidden="true" />
@@ -63,8 +63,9 @@ export default async function Home() {
         <div className="grid gap-8 md:grid-cols-2 md:items-center">
           <ImageWithOverlay
             frame="teal"
-            src="/cafeteria.webp"
-            alt={t("about.imageOverlay")}
+            src="/home-about.webp"
+            alt={t("about.imageAlt")}
+            imagePositionClassName="object-[70%_center] md:object-[85%_center]"
             scrimClassName="bg-black/60"
           >
             <h3 className="text-2xl font-bold">{t("about.imageOverlay")}</h3>
@@ -86,8 +87,9 @@ export default async function Home() {
           <div className="md:order-2">
             <ImageWithOverlay
               frame="blue"
-              src="/dog.jpg"
-              alt={t("services.imageOverlay")}
+              src="/home-services.webp"
+              alt={t("services.imageAlt")}
+              imagePositionClassName="object-[75%_center]"
               scrimClassName="bg-black/60"
             >
               <h3 className="text-2xl font-bold">

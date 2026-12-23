@@ -54,12 +54,14 @@
     "about": {
       "title": "About Us",
       "imageOverlay": "Serving Our Community",
+      "imageAlt": "A server in an apron passes a tray of food across the counter in the dining room",
       "p1": "Individuals and families who are living in poverty or experiencing homelessness need provisions to get through today, services that open doors for a stable tomorrow, and caring support that gives them hope for a brighter future.",
       "p2": "For nearly seven decades the Stockton community has supported St. Mary's Community Services through financial gifts, partnerships, volunteer hours and donations, sustaining our efforts to help individuals in vulnerable circumstances meet their daily challenges and rebuild their lives."
     },
     "services": {
       "title": "Our Services",
       "imageOverlay": "What We Offer",
+      "imageAlt": "A smiling kitchen worker in an apron and gloves stirs a large steaming kettle",
       "intro": "There are as many reasons why people experience homelessness as there are people who are homeless. Our caring staff provides individualized attention to guests to not only ensure that they have daily provisions, but to also support and connect them with services that can lead to healthier lives and permanent housing.",
       "essential": "Essential Services",
       "social": "Social Services",

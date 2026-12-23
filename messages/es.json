@@ -55,12 +55,14 @@
     "about": {
       "title": "Sobre Nosotros",
       "imageOverlay": "Sirviendo a Nuestra Comunidad",
+      "imageAlt": "Una persona con delantal pasa una bandeja de comida por el mostrador del comedor",
       "p1": "Las personas y familias que viven en la pobreza o sin hogar necesitan provisiones para salir adelante hoy, servicios que abran las puertas a un mañana estable, y un apoyo solidario que les dé esperanza de un futuro mejor.",
       "p2": "Durante casi siete décadas, la comunidad de Stockton ha apoyado a St. Mary's Community Services con donaciones económicas, alianzas, horas de voluntariado y donativos, sosteniendo nuestros esfuerzos para ayudar a las personas en circunstancias vulnerables a enfrentar sus desafíos diarios y reconstruir sus vidas."
     },
     "services": {
       "title": "Nuestros Servicios",
       "imageOverlay": "Lo Que Ofrecemos",
+      "imageAlt": "Una persona sonriente del equipo de cocina, con delantal y guantes, revuelve una gran olla humeante",
       "intro": "Hay tantas razones por las que las personas se quedan sin hogar como personas sin hogar existen. Nuestro personal solidario brinda atención individualizada a cada huésped, no solo para asegurar que tengan provisiones diarias, sino también para apoyarlos y conectarlos con servicios que conduzcan a vidas más saludables y a una vivienda permanente.",
       "essential": "Servicios Esenciales",
       "social": "Servicios Sociales",

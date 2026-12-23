@@ -22,6 +22,8 @@ type ImageWithOverlayProps = {
   frame?: "teal" | "blue";
   /** Dark scrim over the image, behind the overlay text. */
   scrimClassName?: string;
+  /** Tailwind object-position utilities, to keep the subject in the crop. */
+  imagePositionClassName?: string;
 };
 
 export default function ImageWithOverlay({
@@ -31,6 +33,7 @@ export default function ImageWithOverlay({
   heightClassName = "h-72 md:h-96",
   frame = "teal",
   scrimClassName = "bg-black/55",
+  imagePositionClassName = "object-center",
 }: ImageWithOverlayProps) {
   const frameClass = frame === "blue" ? "border-blue" : "border-teal";
 
@@ -39,7 +42,12 @@ export default function ImageWithOverlay({
       className={`relative w-full overflow-hidden border-2 ${frameClass} ${heightClassName}`}
     >
       {src ? (
-        <Image src={src} alt={alt} fill className="object-cover" />
+        <Image
+          src={src}
+          alt={alt}
+          fill
+          className={`object-cover ${imagePositionClassName}`}
+        />
       ) : (
         // Neutral gray placeholder standing in for a real image.
         <div
